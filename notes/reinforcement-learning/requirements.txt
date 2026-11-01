@@ -1,0 +1,5 @@
+# What a reader needs to run the code in the book (python start_kernel.py)
+numpy
+matplotlib
+ipykernel
+jupyter_server>=2

@@ -245,6 +245,7 @@ input.mass::-moz-range-thumb { border-color: var(--matter); }
 .chip { font-family: var(--f-mono); font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); background: transparent; border: 1px solid var(--rule); border-radius: 999px; padding: 9px 14px; cursor: pointer; }
 .chip span { color: var(--ink-3); margin-left: 6px; font-variant-numeric: tabular-nums; }
 .chip[aria-pressed="true"] { color: var(--ink); border-color: var(--ink-3); background: var(--panel); }
+.chip[aria-pressed="true"] span { color: var(--ink-2); }   /* --ink-3 on --panel is below 4.5:1 in the light theme */
 .catalog { list-style: none; margin: 0; padding: 0 0 56px; }
 /* each note: title (a link to its page) with subject and status beside it, the description underneath */
 .entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title meta" "desc desc"; gap: 10px 32px; padding-block: 28px; border-top: 1px solid var(--rule); align-items: baseline; }

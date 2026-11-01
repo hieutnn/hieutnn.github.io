@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reinforcement Learning · Notes · Hieu Nguyen</title>
+<meta name="description" content="Notes on deep reinforcement learning, from imitation and policy gradients to Q-learning, language models, offline and online RL. The code runs right in your browser.">
+<meta name="theme-color" content="#0b0e15">
+<meta name="color-scheme" content="dark light">
+<link rel="canonical" href="https://hieutnn.github.io/notes/reinforcement-learning/">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+<link rel="preload" href="/assets/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/css/site.css">
+<script>
+(function (d) {
+  var h = d.documentElement; h.className += ' js';
+  try { var t = localStorage.getItem('hn-theme'); if (t === 'light' || t === 'dark') h.setAttribute('data-theme', t); } catch (e) {}
+})(document);
+</script>
+<script src="/assets/js/page.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="shell">
+  <header class="top">
+    <a class="brand" href="/">Hieu Nguyen</a>
+    <nav aria-label="Primary">
+      <ul class="nav">
+        <li><a href="/#home">Home</a></li>
+        <li><a href="/#research">Research</a></li>
+        <li><a href="/#notes" aria-current="page">Notes</a></li>
+        <li><a href="/#about">About</a></li>
+        <li><button id="theme" class="linkish" type="button">Paper</button></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <header class="course-head">
+      <a class="crumb" href="/#notes">← All notes</a>
+      <h1>Reinforcement Learning</h1>
+      <p class="course-meta"><span>Machine Learning</span><span>Full notes online</span></p>
+      <div class="course-intro">
+        <p>Notes on deep reinforcement learning, from imitation and policy gradients to Q-learning, language models, offline and online RL. The code runs right in your browser.</p>
+      </div>
+    </header>
+
+    <section class="course-section" aria-labelledby="h-notes-pdf">
+      <h2 id="h-notes-pdf" class="label">Lecture notes</h2>
+      <div>
+        <ol class="docs">
+          <li class="doc">
+            <span class="doc-num" aria-hidden="true">·</span>
+            <div class="doc-body">
+              <h3>Full notes</h3>
+              <p>Every chapter in one book that runs its own code. Read it as it is, or press Run on any cell to run it, change it and run it again.</p>
+            </div>
+            <a class="doc-link" href="book/">Read</a>
+          </li>
+          <li class="doc">
+            <span class="doc-num">1</span>
+            <div class="doc-body">
+              <h3>Reinforcement learning</h3>
+              <p>Behavioral cloning and why it breaks, DAgger, flow-matching policies, Markov decision processes, value functions and dynamic programming. With 4 programming exercises.</p>
+            </div>
+            <a class="doc-link" href="book/01-reinforcement-learning.html">Read</a>
+          </li>
+          <li class="doc">
+            <span class="doc-num">2</span>
+            <div class="doc-body">
+              <h3>Policy gradients</h3>
+              <p>The likelihood-ratio gradient, reward-to-go and baselines, actor-critic and generalized advantage estimation, natural gradients, TRPO and PPO. With 4 programming exercises.</p>
+            </div>
+            <a class="doc-link" href="book/02-policy-gradients.html">Read</a>
+          </li>
+          <li class="doc">
+            <span class="doc-num">3</span>
+            <div class="doc-body">
+              <h3>Q learning</h3>
+              <p>Fitted Q-iteration, the Bellman contraction and why function approximation breaks it, DQN, double Q-learning and soft actor-critic. With 5 programming exercises.</p>
+            </div>
+            <a class="doc-link" href="book/03-q-learning.html">Read</a>
+          </li>
+          <li class="doc">
+            <span class="doc-num">4</span>
+            <div class="doc-body">
+              <h3>LLM reinforcement learning</h3>
+              <p>Language models as policies, reward models and RLHF, the KL-regularized objective and DPO, GRPO and KL estimators, verifiable rewards and reward hacking. With 6 programming exercises.</p>
+            </div>
+            <a class="doc-link" href="book/04-llm-rl.html">Read</a>
+          </li>
+          <li class="doc">
+            <span class="doc-num">5</span>
+            <div class="doc-body">
+              <h3>Offline RL</h3>
+              <p>Learning from a fixed dataset, distribution shift and overestimation, policy constraints and AWR, implicit Q-learning, conservative Q-learning and offline-to-online. With 4 programming exercises.</p>
+            </div>
+            <a class="doc-link" href="book/05-offline-rl.html">Read</a>
+          </li>
+          <li class="doc">
+            <span class="doc-num">6</span>
+            <div class="doc-body">
+              <h3>Online RL</h3>
+              <p>Bandits and regret, UCB and Thompson sampling, exploration bonuses and pseudo-counts, model-based RL with planning and Dyna, and using prior data online. With 4 programming exercises.</p>
+            </div>
+            <a class="doc-link" href="book/06-online-rl.html">Read</a>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="course-section" aria-labelledby="h-running">
+      <h2 id="h-running" class="label">Running the code</h2>
+      <div>
+        <ol class="docs">
+          <li class="doc">
+            <span class="doc-num" aria-hidden="true">·</span>
+            <div class="doc-body">
+              <h3>In your browser</h3>
+              <p>Nothing to install. The first time you press Run, the page downloads Python with NumPy and Matplotlib (about 25&nbsp;MB, kept by your browser afterwards) and runs the code inside the page.</p>
+            </div>
+          </li>
+          <li class="doc">
+            <span class="doc-num" aria-hidden="true">·</span>
+            <div class="doc-body">
+              <h3>On your computer</h3>
+              <p>Faster, which helps with the training demonstrations. Install the packages with <code>pip install -r requirements.txt</code>, then run <code>python start_kernel.py</code>. It opens the notes connected to your own Python.</p>
+            </div>
+            <a class="doc-link" href="start_kernel.py" download>Download</a>
+          </li>
+          <li class="doc">
+            <span class="doc-num" aria-hidden="true">·</span>
+            <div class="doc-body">
+              <h3>The packages</h3>
+              <p>The Python packages the notes use, for <code>pip install -r requirements.txt</code>.</p>
+            </div>
+            <a class="doc-link" href="requirements.txt" download>Download</a>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="course-section" aria-labelledby="h-problems">
+      <h2 id="h-problems" class="label">Problem sets</h2>
+      <div>
+        <ol class="docs">
+          <li class="doc doc-empty">
+            <div class="doc-body"><p>Jupyter notebooks with the problem statements and starter code. They use PyTorch and Gymnasium, and the short exercises live in the notes at the end of the subsections they practise.</p></div>
+          </li>
+          <li class="doc">
+            <span class="doc-num">1</span>
+            <div class="doc-body">
+              <h3>Problem set 1: Imitation learning</h3>
+              <p>Action-chunking policies trained with a squared-error loss and with flow matching, on a task with bimodal demonstrations.</p>
+            </div>
+            <a class="doc-link" href="problem-set-1.ipynb" download>Notebook</a>
+          </li>
+          <li class="doc">
+            <span class="doc-num">2</span>
+            <div class="doc-body">
+              <h3>Problem set 2: Policy gradients</h3>
+              <p>REINFORCE with reward-to-go, a learned baseline and GAE, on CartPole, HalfCheetah, LunarLander and InvertedPendulum.</p>
+            </div>
+            <a class="doc-link" href="problem-set-2.ipynb" download>Notebook</a>
+          </li>
+          <li class="doc">
+            <span class="doc-num">3</span>
+            <div class="doc-body">
+              <h3>Problem set 3: Q-learning and actor-critic</h3>
+              <p>DQN with target networks and double Q-learning, then soft actor-critic with automatic temperature tuning and clipped double Q.</p>
+            </div>
+            <a class="doc-link" href="problem-set-3.ipynb" download>Notebook</a>
+          </li>
+          <li class="doc">
+            <span class="doc-num">4</span>
+            <div class="doc-body">
+              <h3>Problem set 4: RL for language models</h3>
+              <p>Fine-tuning a small language model with group-baseline REINFORCE and GRPO against automatic rewards. Needs a GPU.</p>
+            </div>
+            <a class="doc-link" href="problem-set-4.ipynb" download>Notebook</a>
+          </li>
+          <li class="doc">
+            <span class="doc-num">5</span>
+            <div class="doc-body">
+              <h3>Problem set 5: Offline RL</h3>
+              <p>SAC+BC, implicit Q-learning and flow Q-learning on OGBench datasets. Needs a GPU.</p>
+            </div>
+            <a class="doc-link" href="problem-set-5.ipynb" download>Notebook</a>
+          </li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>© 2026 Hieu Nguyen</p>
+    <a class="linkish" href="/#notes">All notes</a>
+  </footer>
+</div>
+</body>
+</html>

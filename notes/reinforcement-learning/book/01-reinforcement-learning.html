@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.20">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>1&nbsp; Reinforcement Learning – Reinforcement Learning</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./02-policy-gradients.html" rel="next">
+<link href="./index.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-da0f4d964b336c7357bd1e6e7fe8ee30.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-42a672b7a9700d1436569573ce3dcc0e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/quarto-contrib/livecells-0.2.0/livecells.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script>window.LIVECELLS_CONFIG = {"server": "http://127.0.0.1:8888", "kernelName": "python3", "pyodide": "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/", "packages": ["numpy", "matplotlib"]};</script>
+  <script defer="" src="mathjax/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-reinforcement-learning.html"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Reinforcement Learning</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto"><div class="quarto-sidebar-header"><div class="sidebar-header-item">
+<p><a href="../">← Course page</a></p>
+</div></div>
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">Reinforcement Learning</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-reinforcement-learning.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Reinforcement Learning</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-policy-gradients.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Policy Gradients</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-q-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Q Learning</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-llm-rl.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">LLM Reinforcement Learning</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-offline-rl.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Offline RL</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-online-rl.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Online RL</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active" data-toc-expanded="1">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#sec-imitation" id="toc-sec-imitation" class="nav-link active" data-scroll-target="#sec-imitation"><span class="header-section-number">1.1</span> Imitation Learning</a>
+  <ul class="collapse">
+  <li><a href="#sec-behavioral-cloning" id="toc-sec-behavioral-cloning" class="nav-link" data-scroll-target="#sec-behavioral-cloning"><span class="header-section-number">1.1.1</span> Behavioral cloning</a></li>
+  <li><a href="#sec-compounding-errors" id="toc-sec-compounding-errors" class="nav-link" data-scroll-target="#sec-compounding-errors"><span class="header-section-number">1.1.2</span> How bad can it get?</a></li>
+  <li><a href="#sec-dagger" id="toc-sec-dagger" class="nav-link" data-scroll-target="#sec-dagger"><span class="header-section-number">1.1.3</span> DAgger</a></li>
+  </ul></li>
+  <li><a href="#sec-expressive-policies" id="toc-sec-expressive-policies" class="nav-link" data-scroll-target="#sec-expressive-policies"><span class="header-section-number">1.2</span> Expressive Policies</a>
+  <ul class="collapse">
+  <li><a href="#sec-multimodal" id="toc-sec-multimodal" class="nav-link" data-scroll-target="#sec-multimodal"><span class="header-section-number">1.2.1</span> When the expert has more than one answer</a></li>
+  <li><a href="#sec-flow-matching" id="toc-sec-flow-matching" class="nav-link" data-scroll-target="#sec-flow-matching"><span class="header-section-number">1.2.2</span> Flow matching</a></li>
+  <li><a href="#sec-goal-conditioned" id="toc-sec-goal-conditioned" class="nav-link" data-scroll-target="#sec-goal-conditioned"><span class="header-section-number">1.2.3</span> Broad data, narrow data and goals</a></li>
+  </ul></li>
+  <li><a href="#sec-mdp" id="toc-sec-mdp" class="nav-link" data-scroll-target="#sec-mdp"><span class="header-section-number">1.3</span> Markov Decision Processes</a>
+  <ul class="collapse">
+  <li><a href="#sec-mdp-definition" id="toc-sec-mdp-definition" class="nav-link" data-scroll-target="#sec-mdp-definition"><span class="header-section-number">1.3.1</span> States, actions and rewards</a></li>
+  <li><a href="#sec-value-functions" id="toc-sec-value-functions" class="nav-link" data-scroll-target="#sec-value-functions"><span class="header-section-number">1.3.2</span> Value functions</a></li>
+  </ul></li>
+  <li><a href="#sec-dynamic-programming" id="toc-sec-dynamic-programming" class="nav-link" data-scroll-target="#sec-dynamic-programming"><span class="header-section-number">1.4</span> Dynamic Programming</a>
+  <ul class="collapse">
+  <li><a href="#sec-anatomy" id="toc-sec-anatomy" class="nav-link" data-scroll-target="#sec-anatomy"><span class="header-section-number">1.4.1</span> The anatomy of an RL algorithm</a></li>
+  <li><a href="#sec-policy-value-iteration" id="toc-sec-policy-value-iteration" class="nav-link" data-scroll-target="#sec-policy-value-iteration"><span class="header-section-number">1.4.2</span> Policy iteration and value iteration</a></li>
+  </ul></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span id="sec-reinforcement-learning" class="quarto-section-identifier"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Reinforcement Learning</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Most of machine learning is about copying, in one way or another. You hand a model inputs and the right outputs and it learns to reproduce the mapping, which works great as long as somebody can actually tell you what the right output is. Reinforcement learning is what you do when nobody can, or when the best anybody can do is say how good an outcome was after the fact (you won the game, the robot dropped the cup, the proof checked out), and the learner has to figure out for itself which of its many earlier decisions were responsible. This first chapter sets up the language for that problem. We’ll start from the copying approach, imitation learning, partly because it’s really useful and partly because seeing exactly where it breaks is the best motivation for everything after it, and then we’ll define Markov decision processes, value functions and the basic dynamic programming algorithms that every method in the rest of the book is some approximation of.</p>
+<div id="433fc689" class="cell lc-autorun" data-execution_count="1">
+<details class="code-fold">
+<summary>Setup: imports, the check helper and a small gridworld used throughout the chapter</summary>
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># [Setup] Run once. Imports, the helper used by every check cell, and a small gridworld.</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> check(name, test):</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Run test(), which returns True or False, and report the result without ever raising."""</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> test()</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">NotImplementedError</span>:</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: not attempted yet"</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> err:</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: your code raised </span><span class="sc">{</span><span class="bu">type</span>(err)<span class="sc">.</span><span class="va">__name__</span><span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>err<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: "</span> <span class="op">+</span> (<span class="st">"passed"</span> <span class="cf">if</span> ok <span class="cf">else</span> <span class="st">"not yet. Something is off, see the output above."</span>))</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> make_gridworld(slip<span class="op">=</span><span class="fl">0.1</span>):</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A 5 x 5 gridworld. Actions 0..3 = up, right, down, left. Cell (0, 4) is a goal (+1), (2, 2) a pit (-1),</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="co">    both absorbing; (1, 1) and (3, 2) are walls. Returns P[s, a, s'], R[s, a] and the layout."""</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> W <span class="op">=</span> <span class="dv">5</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    walls <span class="op">=</span> {(<span class="dv">1</span>, <span class="dv">1</span>), (<span class="dv">3</span>, <span class="dv">2</span>)}<span class="op">;</span> goal, pit <span class="op">=</span> (<span class="dv">0</span>, <span class="dv">4</span>), (<span class="dv">2</span>, <span class="dv">2</span>)</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    moves <span class="op">=</span> [(<span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>), (<span class="dv">0</span>, <span class="dv">1</span>), (<span class="dv">1</span>, <span class="dv">0</span>), (<span class="dv">0</span>, <span class="op">-</span><span class="dv">1</span>)]</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> H <span class="op">*</span> W</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> np.zeros((S, <span class="dv">4</span>, S))<span class="op">;</span> R <span class="op">=</span> np.zeros((S, <span class="dv">4</span>))</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> r <span class="kw">in</span> <span class="bu">range</span>(H):</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> c <span class="kw">in</span> <span class="bu">range</span>(W):</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>            s <span class="op">=</span> r <span class="op">*</span> W <span class="op">+</span> c</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> (r, c) <span class="kw">in</span> (goal, pit) <span class="kw">or</span> (r, c) <span class="kw">in</span> walls:</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>                P[s, :, s] <span class="op">=</span> <span class="fl">1.0</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>                <span class="cf">continue</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> a <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">4</span>):</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> b, prob <span class="kw">in</span> [(a, <span class="dv">1</span> <span class="op">-</span> slip), ((a <span class="op">+</span> <span class="dv">1</span>) <span class="op">%</span> <span class="dv">4</span>, slip <span class="op">/</span> <span class="dv">2</span>), ((a <span class="op">+</span> <span class="dv">3</span>) <span class="op">%</span> <span class="dv">4</span>, slip <span class="op">/</span> <span class="dv">2</span>)]:</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>                    nr, nc <span class="op">=</span> r <span class="op">+</span> moves[b][<span class="dv">0</span>], c <span class="op">+</span> moves[b][<span class="dv">1</span>]</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">if</span> <span class="kw">not</span> (<span class="dv">0</span> <span class="op">&lt;=</span> nr <span class="op">&lt;</span> H <span class="kw">and</span> <span class="dv">0</span> <span class="op">&lt;=</span> nc <span class="op">&lt;</span> W) <span class="kw">or</span> (nr, nc) <span class="kw">in</span> walls:</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>                        nr, nc <span class="op">=</span> r, c</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>                    P[s, a, nr <span class="op">*</span> W <span class="op">+</span> nc] <span class="op">+=</span> prob</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>                    R[s, a] <span class="op">+=</span> prob <span class="op">*</span> (<span class="fl">1.0</span> <span class="cf">if</span> (nr, nc) <span class="op">==</span> goal <span class="cf">else</span> <span class="op">-</span><span class="fl">1.0</span> <span class="cf">if</span> (nr, nc) <span class="op">==</span> pit <span class="cf">else</span> <span class="op">-</span><span class="fl">0.02</span>)</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> P, R, <span class="bu">dict</span>(H<span class="op">=</span>H, W<span class="op">=</span>W, walls<span class="op">=</span>walls, goal<span class="op">=</span>goal, pit<span class="op">=</span>pit)</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>P_grid, R_grid, layout <span class="op">=</span> make_gridworld()</span></code></pre></div>
+</details>
+</div>
+<section id="sec-imitation" class="level2" data-number="1.1">
+<h2 data-number="1.1" class="anchored" data-anchor-id="sec-imitation"><span class="header-section-number">1.1</span> Imitation Learning</h2>
+<section id="sec-behavioral-cloning" class="level3" data-number="1.1.1">
+<h3 data-number="1.1.1" class="anchored" data-anchor-id="sec-behavioral-cloning"><span class="header-section-number">1.1.1</span> Behavioral cloning</h3>
+<p>Say we want a car to drive itself, and we have hours of video of a person driving, together with what they did with the steering wheel at each moment. The obvious thing to try is supervised learning. Treat each camera frame as an input o<sub>t</sub>, the steering command as a label a<sub>t</sub>, and train a network π<sub>θ</sub>(a<sub>t</sub> | o<sub>t</sub>) that outputs a distribution over actions, by maximum likelihood,</p>
+<p><span class="math display">\[
+\theta^\star = \arg\max_\theta \sum_{i}\sum_{t} \log \pi_\theta\big(a_t^{(i)} \mid o_t^{(i)}\big),
+\]</span></p>
+<p>where i runs over demonstrations and t over time steps. This is called <em>behavioral cloning</em>, and it’s older than you might think, since a network called ALVINN was steering a van this way in 1989. For discrete actions (key presses in a video game, or the next token of a language model, which will matter a lot in <a href="04-llm-rl.html" class="quarto-xref"><span>Chapter 4</span></a>) the network outputs logits of a categorical distribution, and for continuous actions it usually outputs the mean and variance of a Gaussian.</p>
+<p>So does it work? Sometimes yes and sometimes very much no, and the reason it sometimes doesn’t is worth understanding properly, because it’s the first appearance of the problem that runs through this whole book. Supervised learning comes with a guarantee that sounds boring but is really important, which is that test inputs are drawn from the same distribution as training inputs (the i.i.d. assumption). Behavioral cloning quietly breaks it. The training observations come from the states the <em>expert</em> visits, but once the learned policy is in control, the states it sees are the ones <em>it</em> visits, and as soon as it makes a small mistake it drifts somewhere the expert never went, where it has no idea what to do, so it makes a bigger mistake, and so on. This mismatch between the distribution we trained on, p<sub>data</sub>(o<sub>t</sub>), and the one we test on, <span class="math inline">\(p_{\pi_\theta}(o_t)\)</span>, is called <em>distributional shift</em>.</p>
+</section>
+<section id="sec-compounding-errors" class="level3" data-number="1.1.2">
+<h3 data-number="1.1.2" class="anchored" data-anchor-id="sec-compounding-errors"><span class="header-section-number">1.1.2</span> How bad can it get?</h3>
+<p>We can actually put a number on this. Let’s simplify to the fully observed case, where the policy sees the state s<sub>t</sub>, and say the policy makes a “mistake” whenever it picks a different action from the expert π<sup>⋆</sup>, with cost c(s<sub>t</sub>, a<sub>t</sub>) = 1 for a mistake and 0 otherwise. Suppose supervised learning did its job well, in the sense that on states drawn from the training distribution the probability of a mistake is at most ε,</p>
+<p><span class="math display">\[
+\pi_\theta\big(a \ne \pi^\star(s) \mid s\big) \le \epsilon \quad \text{for } s \sim p_{\text{train}}(s).
+\]</span></p>
+<p>The question is how many mistakes we should expect over an episode of length T. Here’s the argument (from Ross, Gordon and Bagnell’s 2011 paper). Imagine the policy runs from the start, and as long as it hasn’t made a mistake yet, it’s on exactly the states the expert would visit. The probability of getting through t steps with no mistake is at least (1 − ε)<sup>t</sup>, so the state distribution at time t is a mixture,</p>
+<p><span class="math display">\[
+p_\theta(s_t) = (1-\epsilon)^t\, p_{\text{train}}(s_t) + \big(1 - (1-\epsilon)^t\big)\, p_{\text{mistake}}(s_t),
+\]</span></p>
+<p>where p<sub>mistake</sub> is some distribution we know nothing about. The difference between p<sub>θ</sub> and p<sub>train</sub> is then bounded in total variation, using the fact that two probability distributions can’t differ by more than 2 in total variation and the inequality (1 − ε)<sup>t</sup> ≥ 1 − εt,</p>
+<p><span class="math display">\[
+\begin{align}
+\sum_{s_t}\big|p_\theta(s_t) - p_{\text{train}}(s_t)\big| &amp;= \big(1 - (1-\epsilon)^t\big)\sum_{s_t}\big|p_{\text{mistake}}(s_t) - p_{\text{train}}(s_t)\big| \notag\\
+&amp;\le 2\big(1 - (1-\epsilon)^t\big) \notag\\
+&amp;\le 2\epsilon t . \tag{1.1}
+\end{align}
+\]</span></p>
+<p>Now the expected cost at time t under our policy is the expected cost under the training distribution, plus at most the size of the cost (which is 1) times the total variation, so summing over time,</p>
+<p><span class="math display">\[
+\begin{align}
+\sum_{t=1}^{T}\mathbb{E}_{p_\theta(s_t)}\big[c_t\big] &amp;\le \sum_{t=1}^{T}\Big(\mathbb{E}_{p_{\text{train}}(s_t)}\big[c_t\big] + \sum_{s_t}\big|p_\theta(s_t) - p_{\text{train}}(s_t)\big|\Big) \notag\\
+&amp;\le \sum_{t=1}^{T}\big(\epsilon + 2\epsilon t\big) \notag\\
+&amp;= O(\epsilon T^2) . \tag{1.2}
+\end{align}
+\]</span></p>
+<p>That T² is the bad news. If mistakes were independent, like in supervised learning, we’d expect about εT of them, but because each mistake moves the policy somewhere it’s less reliable, the errors compound and grow quadratically with the horizon. It’s a worst-case bound, and in practice it’s often pessimistic, since a lot of mistakes can be recovered from (a car that drifts a little can steer back). The catch is that the expert’s data usually doesn’t show how to recover, since the expert rarely drifts, so the cloned policy doesn’t learn how. This leads to a slightly paradoxical piece of practical advice, which is that demonstrations that include some mistakes <em>and the corrections afterwards</em> are often more useful than perfect ones.</p>
+</section>
+<section id="sec-dagger" class="level3" data-number="1.1.3">
+<h3 data-number="1.1.3" class="anchored" data-anchor-id="sec-dagger"><span class="header-section-number">1.1.3</span> DAgger</h3>
+<p>If the problem is that we train on the expert’s state distribution and test on ours, one fix is to make them the same, by collecting training data on the states <em>our</em> policy visits. That’s the idea of DAgger (Dataset Aggregation, from the same paper), and the algorithm is really simple:</p>
+<ol type="1">
+<li>Train π<sub>θ</sub> on the human data D = {o<sub>1</sub>, a<sub>1</sub>, …, o<sub>N</sub>, a<sub>N</sub>}.</li>
+<li>Run π<sub>θ</sub> to get a new set of observations D<sub>π</sub> = {o<sub>1</sub>, …, o<sub>M</sub>}.</li>
+<li>Ask the expert to label each of them with the action they’d have taken.</li>
+<li>Aggregate, D ← D ∪ D<sub>π</sub>, and go back to step 1.</li>
+</ol>
+<p>Ross and colleagues showed that with this the number of mistakes grows only linearly in T, since eventually the training distribution covers the states the policy actually visits. The practical problem is step 3. Asking a person what they’d do in a situation they’re not actually in (looking at a frame of video and saying how they’d steer) is unnatural and a lot of work, so DAgger is used most often when the “expert” is itself a program, like a planner with access to information the policy doesn’t have.</p>
+<p>Let’s see all of this on a toy problem. A car drives along a road and its lateral position is an integer x between −6 and 6, where |x| &gt; 4 means it’s off the road and the episode ends. Each step it can steer −1, 0 or +1, and a gust of wind pushes it one step left or right with probability 0.1 each. The expert steers back towards the centre, so its data only covers the middle of the road. Our learner is a table that, in states it has data for, copies the most common expert action but makes a mistake with probability ε (standing in for an imperfect network), and in states it has never seen, it just guesses.</p>
+<div id="4c2d376b" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>STATES <span class="op">=</span> np.arange(<span class="op">-</span><span class="dv">6</span>, <span class="dv">7</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>expert <span class="op">=</span> <span class="kw">lambda</span> x: <span class="op">-</span><span class="bu">int</span>(np.sign(x))</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> step(x, a, rng):</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> rng.random()</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    wind <span class="op">=</span> <span class="op">-</span><span class="dv">1</span> <span class="cf">if</span> u <span class="op">&lt;</span> <span class="fl">0.1</span> <span class="cf">else</span> <span class="dv">1</span> <span class="cf">if</span> u <span class="op">&lt;</span> <span class="fl">0.2</span> <span class="cf">else</span> <span class="dv">0</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x <span class="op">+</span> a <span class="op">+</span> wind</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rollout(policy, T, rng):</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    x, xs <span class="op">=</span> <span class="dv">0</span>, []</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(T):</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        xs.append(x)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> step(x, policy(x, rng), rng)</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">abs</span>(x) <span class="op">&gt;</span> <span class="dv">4</span>:</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> xs, <span class="va">True</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> xs, <span class="va">False</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fit(dataset, eps<span class="op">=</span><span class="fl">0.05</span>):</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Tabular 'network': majority expert action where we have data, a random guess elsewhere, and an</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="co">    imitation error of eps everywhere."""</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>    table <span class="op">=</span> {}</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> x, a <span class="kw">in</span> dataset:</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>        table.setdefault(x, []).append(a)</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>    table <span class="op">=</span> {x: <span class="bu">max</span>(<span class="bu">set</span>(v), key<span class="op">=</span>v.count) <span class="cf">for</span> x, v <span class="kw">in</span> table.items()}</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> policy(x, rng):</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> x <span class="kw">in</span> table <span class="kw">and</span> rng.random() <span class="op">&gt;</span> eps:</span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> table[x]</span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="bu">int</span>(rng.integers(<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>))</span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> policy</span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>expert_data <span class="op">=</span> []</span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">20</span>):</span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>    xs, _ <span class="op">=</span> rollout(<span class="kw">lambda</span> x, rng: expert(x), <span class="dv">50</span>, rng)</span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>    expert_data <span class="op">+=</span> [(x, expert(x)) <span class="cf">for</span> x <span class="kw">in</span> xs]</span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>bc <span class="op">=</span> fit(expert_data)</span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> dagger_demo(rounds<span class="op">=</span><span class="dv">5</span>):</span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> <span class="bu">list</span>(expert_data)</span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>    pol <span class="op">=</span> fit(data)</span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(rounds):</span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">20</span>):</span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>            xs, _ <span class="op">=</span> rollout(pol, <span class="dv">50</span>, rng)</span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a>            data <span class="op">+=</span> [(x, expert(x)) <span class="cf">for</span> x <span class="kw">in</span> xs]</span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>        pol <span class="op">=</span> fit(data)</span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pol, data</span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>dag, dag_data <span class="op">=</span> dagger_demo()</span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>Ts <span class="op">=</span> [<span class="dv">5</span>, <span class="dv">10</span>, <span class="dv">20</span>, <span class="dv">40</span>, <span class="dv">80</span>, <span class="dv">160</span>]</span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>crash <span class="op">=</span> <span class="kw">lambda</span> pol, T: np.mean([rollout(pol, T, rng)[<span class="dv">1</span>] <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">250</span>)])</span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">6</span>, <span class="fl">3.4</span>))</span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a>ax.plot(Ts, [crash(bc, T) <span class="cf">for</span> T <span class="kw">in</span> Ts], <span class="st">"o-"</span>, label<span class="op">=</span><span class="st">"behavioral cloning"</span>)</span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a>ax.plot(Ts, [crash(dag, T) <span class="cf">for</span> T <span class="kw">in</span> Ts], <span class="st">"s-"</span>, label<span class="op">=</span><span class="st">"DAgger"</span>)</span>
+<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a>ax.set_xscale(<span class="st">"log"</span>)<span class="op">;</span> ax.set_xlabel(<span class="st">"horizon T"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"fraction off the road"</span>)<span class="op">;</span> ax.legend()</span>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"states in the expert data:"</span>, <span class="bu">sorted</span>(<span class="bu">set</span>(<span class="bu">int</span>(x) <span class="cf">for</span> x, _ <span class="kw">in</span> expert_data)))</span>
+<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"states in the DAgger data:"</span>, <span class="bu">sorted</span>(<span class="bu">set</span>(<span class="bu">int</span>(x) <span class="cf">for</span> x, _ <span class="kw">in</span> dag_data)))</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="01-reinforcement-learning_files/figure-html/cell-3-output-1.png" width="566" height="317" class="figure-img"></p>
+<figcaption>Fraction of episodes that end off the road, as a function of the episode length T, for behavioral cloning (blue) and for DAgger after five rounds (orange). Behavioral cloning’s failure rate climbs quickly with the horizon, because its first mistakes take it to states the expert’s data never covered.</figcaption>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>states in the expert data: [-1, 0, 1]
+states in the DAgger data: [-4, -3, -2, -1, 0, 1, 2, 3, 4]</code></pre>
+</div>
+</div>
+<p>The printout shows exactly what happened. The expert never went further than a step or two from the centre, so BC has no idea what to do at x = ±3 or ±4, whereas DAgger’s own wandering collected expert labels out there.</p>
+<div id="ex-1-1-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 1.1.1 (DAgger)</strong></span> Write <code>dagger(initial_data, rounds, episodes, T, rng)</code> using the helpers above (<code>fit</code>, <code>rollout</code> and <code>expert</code>): start from <code>fit(initial_data)</code>, and in each round run the current policy for <code>episodes</code> episodes of length <code>T</code>, label every visited state with the expert’s action, add those pairs to the dataset and refit. Return the final policy and the aggregated dataset. The check compares the off-road rate with behavioral cloning at T = 100 and looks at which states your dataset covers.</p>
+</div>
+<div id="731679b9" class="cell lc-exercise" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> dagger(initial_data, rounds, episodes, T, rng):</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""DAgger on the road problem. Returns (policy, dataset)."""</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="263f422e" class="cell lc-check" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    pol, data <span class="op">=</span> dagger(expert_data, rounds<span class="op">=</span><span class="dv">4</span>, episodes<span class="op">=</span><span class="dv">20</span>, T<span class="op">=</span><span class="dv">50</span>, rng<span class="op">=</span>r)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    covered <span class="op">=</span> <span class="bu">set</span>(<span class="bu">int</span>(x) <span class="cf">for</span> x, _ <span class="kw">in</span> data)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    c_bc <span class="op">=</span> np.mean([rollout(bc, <span class="dv">100</span>, r)[<span class="dv">1</span>] <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">500</span>)])</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    c_dg <span class="op">=</span> np.mean([rollout(pol, <span class="dv">100</span>, r)[<span class="dv">1</span>] <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">500</span>)])</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"off-road rate at T = 100: BC </span><span class="sc">{</span>c_bc<span class="sc">:.2f}</span><span class="ss">, your DAgger </span><span class="sc">{</span>c_dg<span class="sc">:.2f}</span><span class="ss">;  states covered: </span><span class="sc">{</span><span class="bu">sorted</span>(covered)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    labels_ok <span class="op">=</span> <span class="bu">all</span>(a <span class="op">==</span> expert(x) <span class="cf">for</span> x, a <span class="kw">in</span> data)</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> labels_ok <span class="kw">and</span> {<span class="op">-</span><span class="dv">3</span>, <span class="dv">3</span>} <span class="op">&lt;=</span> covered <span class="kw">and</span> c_dg <span class="op">&lt;</span> <span class="fl">0.6</span> <span class="op">*</span> c_bc</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 1.1.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 1.1.1: not attempted yet</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="sec-expressive-policies" class="level2" data-number="1.2">
+<h2 data-number="1.2" class="anchored" data-anchor-id="sec-expressive-policies"><span class="header-section-number">1.2</span> Expressive Policies</h2>
+<section id="sec-multimodal" class="level3" data-number="1.2.1">
+<h3 data-number="1.2.1" class="anchored" data-anchor-id="sec-multimodal"><span class="header-section-number">1.2.1</span> When the expert has more than one answer</h3>
+<p>There’s a second, completely different reason behavioral cloning can fail, which has nothing to do with distributional shift. Imagine the car comes up to a tree in the middle of the road, and the expert sometimes swerves left and sometimes swerves right (both are fine). If our policy outputs a single Gaussian and we train it by maximum likelihood, or equivalently by squared error on the mean, the best single answer is the <em>average</em> of left and right, which drives straight into the tree. The expert’s behavior is <em>multimodal</em>, and a unimodal policy can’t represent it. The same thing happens with <em>non-Markovian</em> behavior, where the expert’s action depends on things they saw a few seconds ago and not just on the current frame, which human demonstrators do all the time. The fix for that one is to give the policy a history of observations, usually with a sequence model like a transformer.</p>
+<p>For multimodality there are a few standard options. One is to <em>discretize</em> the actions, since a categorical distribution over bins can have as many modes as it likes. That works in one dimension, but the number of bins explodes in many dimensions, so the trick is to discretize one dimension at a time, <em>autoregressively</em>, predicting the first action dimension, then the second given the first, and so on, which is exactly how a language model generates text a token at a time. Another option is a more expressive continuous distribution, like a mixture of Gaussians, a variational autoencoder, a normalizing flow, or (the current favourite in robotics) a diffusion model or its close cousin <em>flow matching</em>. A related trick that helps a lot in practice is <em>action chunking</em>, predicting the next K actions at once and executing them open-loop, which makes the policy’s behavior smoother and more consistent over time.</p>
+</section>
+<section id="sec-flow-matching" class="level3" data-number="1.2.2">
+<h3 data-number="1.2.2" class="anchored" data-anchor-id="sec-flow-matching"><span class="header-section-number">1.2.2</span> Flow matching</h3>
+<p>Flow matching turns sampling into solving an ordinary differential equation. We want samples from the distribution of expert actions given the observation, p(A | o) (where A can be a single action or a whole chunk), and we start from pure noise A<sub>0</sub> ~ N(0, I). Define a path between a noise sample and a data sample by straight-line interpolation,</p>
+<p><span class="math display">\[
+A_\tau = \tau A + (1 - \tau) A_0, \qquad \tau \in [0, 1],
+\]</span></p>
+<p>so A<sub>τ</sub> is noise at τ = 0 and data at τ = 1, and along this path the velocity is dA<sub>τ</sub>/dτ = A − A<sub>0</sub>. We train a network v<sub>θ</sub>(o, A<sub>τ</sub>, τ) to predict that velocity, by sampling a data point, a noise point and a random τ and regressing,</p>
+<p><span class="math display">\[
+\mathcal{L}_{\text{FM}}(\theta) = \mathbb{E}_{A, A_0, \tau}\Big[\big\|v_\theta(o, A_\tau, \tau) - (A - A_0)\big\|^2\Big].
+\]</span></p>
+<p>The squared loss means the network learns the <em>conditional average</em> of A − A<sub>0</sub> over all the data and noise pairs whose paths pass through the point A<sub>τ</sub> at time τ, and the remarkable fact (which is the content of the flow matching papers) is that integrating this averaged velocity field from τ = 0 to 1 carries the noise distribution exactly onto the data distribution. To sample, we start at A<sub>0</sub> ~ N(0, I) and take n Euler steps,</p>
+<p><span class="math display">\[
+A_{\tau + 1/n} = A_\tau + \frac{1}{n}\, v_\theta(o, A_\tau, \tau).
+\]</span></p>
+<p>The important difference from the squared-error policy is where the averaging happens. The MSE policy averages the <em>actions</em>, which destroys the modes. Flow matching averages <em>velocities at a given point and time</em>, and a noise sample that starts out a bit to the left gets carried smoothly to the left mode, so the modes survive.</p>
+<p>For a toy version we can compute the averaged velocity exactly. Suppose the expert’s action is −1 or +1 with equal probability (left or right around the tree) and the noise is a standard normal. Given A<sub>τ</sub> = x and the data point A = a, the noise must have been A<sub>0</sub> = (x − τa)/(1 − τ), so A − A<sub>0</sub> = (a − x)/(1 − τ), and the probability that the data point was a, given x, is proportional to the Gaussian density of A<sub>τ</sub> given A = a, which has mean τa and standard deviation 1 − τ. So</p>
+<p><span class="math display">\[
+v(x, \tau) = \sum_{a \in \{-1, 1\}} w_a(x, \tau)\,\frac{a - x}{1 - \tau}, \qquad w_a(x, \tau) \propto \exp\Big(-\frac{(x - \tau a)^2}{2(1-\tau)^2}\Big),
+\]</span></p>
+<p>with the weights normalized to sum to one. A trained network would approximate exactly this function.</p>
+<div id="8e889439" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> v_exact(x, tau, modes<span class="op">=</span>(<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">1.0</span>)):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.asarray(x, <span class="bu">float</span>)[..., <span class="va">None</span>]<span class="op">;</span> m <span class="op">=</span> np.array(modes)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> tau</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    logw <span class="op">=</span> <span class="op">-</span>(x <span class="op">-</span> tau <span class="op">*</span> m) <span class="op">**</span> <span class="dv">2</span> <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> s <span class="op">**</span> <span class="dv">2</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.exp(logw <span class="op">-</span> logw.<span class="bu">max</span>(<span class="op">-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>))<span class="op">;</span> w <span class="op">/=</span> w.<span class="bu">sum</span>(<span class="op">-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.<span class="bu">sum</span>(w <span class="op">*</span> (m <span class="op">-</span> x) <span class="op">/</span> s, axis<span class="op">=-</span><span class="dv">1</span>)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="dv">40</span><span class="op">;</span> taus <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">1</span>, n <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>paths <span class="op">=</span> [rng.normal(size<span class="op">=</span><span class="dv">30</span>)]</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n):</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>    paths.append(paths[<span class="op">-</span><span class="dv">1</span>] <span class="op">+</span> v_exact(paths[<span class="op">-</span><span class="dv">1</span>], <span class="bu">min</span>(taus[k], <span class="fl">0.999</span>)) <span class="op">/</span> n)</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>paths <span class="op">=</span> np.array(paths)</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> rng.normal(size<span class="op">=</span><span class="dv">4000</span>)</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n):</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> x <span class="op">+</span> v_exact(x, <span class="bu">min</span>(taus[k], <span class="fl">0.999</span>)) <span class="op">/</span> n</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">3.3</span>))</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>ax[<span class="dv">0</span>].plot(taus, paths, color<span class="op">=</span><span class="st">"#3B6FB6"</span>, lw<span class="op">=</span><span class="fl">0.7</span>, alpha<span class="op">=</span><span class="fl">0.7</span>)<span class="op">;</span> ax[<span class="dv">0</span>].set_xlabel(<span class="st">"τ"</span>)<span class="op">;</span> ax[<span class="dv">0</span>].set_ylabel(<span class="st">"action"</span>)</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>ax[<span class="dv">1</span>].hist(x, bins<span class="op">=</span><span class="dv">60</span>, color<span class="op">=</span><span class="st">"#3B6FB6"</span>)<span class="op">;</span> ax[<span class="dv">1</span>].axvline(<span class="fl">0.0</span>, color<span class="op">=</span><span class="st">"#E07A3F"</span>, lw<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>ax[<span class="dv">1</span>].set_xlabel(<span class="st">"sampled action"</span>)</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="01-reinforcement-learning_files/figure-html/cell-6-output-1.png" width="842" height="304" class="figure-img"></p>
+<figcaption>Left: trajectories of the flow from Gaussian noise (τ = 0) to the two expert modes at −1 and +1 (τ = 1), following the exact averaged velocity field. Right: a histogram of 4000 flow samples (blue) against the single action chosen by a squared-error policy (orange line), which sits right between the modes, on the tree.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="ex-1-2-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 1.2.1 (Sampling by Euler integration)</strong></span> Write <code>euler_sample(v, a0, n_steps)</code>, which starts from the array of noise samples <code>a0</code> and takes <code>n_steps</code> Euler steps of size 1/n from τ = 0 to τ = 1, calling <code>v(x, tau)</code> with τ = k/n at step k. (To avoid dividing by zero, clip τ at 0.999 before calling <code>v</code>.) The check uses <code>v_exact</code> with three modes, −2, 0.5 and 3, and checks that the samples land near the modes, in roughly equal proportions.</p>
+</div>
+<div id="7c543d00" class="cell lc-exercise" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> euler_sample(v, a0, n_steps):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Integrate da/dtau = v(a, tau) from tau = 0 to 1 with n_steps Euler steps."""</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="7913d875" class="cell lc-check" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    modes <span class="op">=</span> (<span class="op">-</span><span class="fl">2.0</span>, <span class="fl">0.5</span>, <span class="fl">3.0</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    a0 <span class="op">=</span> np.random.default_rng(<span class="dv">3</span>).normal(size<span class="op">=</span><span class="dv">6000</span>)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    a1 <span class="op">=</span> np.asarray(euler_sample(<span class="kw">lambda</span> x, t: v_exact(x, t, modes), a0, <span class="dv">60</span>), <span class="bu">float</span>)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    nearest <span class="op">=</span> np.argmin(np.<span class="bu">abs</span>(a1[:, <span class="va">None</span>] <span class="op">-</span> np.array(modes)[<span class="va">None</span>]), axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    dist <span class="op">=</span> np.<span class="bu">abs</span>(a1 <span class="op">-</span> np.array(modes)[nearest])</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    frac <span class="op">=</span> np.bincount(nearest, minlength<span class="op">=</span><span class="dv">3</span>) <span class="op">/</span> <span class="bu">len</span>(a1)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"fraction of samples at each mode:"</span>, np.<span class="bu">round</span>(frac, <span class="dv">3</span>), <span class="st">" median distance to its mode:"</span>, <span class="bu">round</span>(<span class="bu">float</span>(np.median(dist)), <span class="dv">4</span>))</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> a1.shape <span class="op">==</span> a0.shape <span class="kw">and</span> np.median(dist) <span class="op">&lt;</span> <span class="fl">0.05</span> <span class="kw">and</span> np.<span class="bu">all</span>(np.<span class="bu">abs</span>(frac <span class="op">-</span> <span class="dv">1</span> <span class="op">/</span> <span class="dv">3</span>) <span class="op">&lt;</span> <span class="fl">0.05</span>)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 1.2.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 1.2.1: not attempted yet</code></pre>
+</div>
+</div>
+</section>
+<section id="sec-goal-conditioned" class="level3" data-number="1.2.3">
+<h3 data-number="1.2.3" class="anchored" data-anchor-id="sec-goal-conditioned"><span class="header-section-number">1.2.3</span> Broad data, narrow data and goals</h3>
+<p>Two more practical ideas round off imitation learning. The first is about what data to use. “Bad but broad” data, lots of demonstrations of mediocre behavior in many situations, teaches a policy what the world looks like and how to get out of trouble, while “good but narrow” data, a small number of excellent demonstrations of exactly the task we want, teaches it what we actually want. The recipe that works best, for language models and increasingly for robots, is to pre-train on the broad data and then fine-tune on the narrow data, and the narrow data alone often fails precisely because of the compounding errors of <a href="#sec-compounding-errors" class="quarto-xref"><span>Section 1.1.2</span></a> (the robot does fine until its first mistake, and then has never seen anything like where it ended up).</p>
+<p>The second idea is <em>goal-conditioned</em> behavioral cloning. If the policy takes a goal g as an extra input, π<sub>θ</sub>(a | s, g), then any trajectory at all becomes a demonstration, just relabelled with whatever goal it happened to reach. Even a random policy’s data is a perfect demonstration of how to reach the places it reached. That suggests a loop that goes beyond imitation, where we start with a random policy, collect data trying to reach random goals, relabel each trajectory with the goals it actually reached, train on that, and repeat. The same relabelling idea shows up again in off-policy reinforcement learning. But to really go beyond the data, to find behavior that’s <em>better</em> than anything in it, we need a way to say what better means, and that’s where rewards come in.</p>
+</section>
+</section>
+<section id="sec-mdp" class="level2" data-number="1.3">
+<h2 data-number="1.3" class="anchored" data-anchor-id="sec-mdp"><span class="header-section-number">1.3</span> Markov Decision Processes</h2>
+<section id="sec-mdp-definition" class="level3" data-number="1.3.1">
+<h3 data-number="1.3.1" class="anchored" data-anchor-id="sec-mdp-definition"><span class="header-section-number">1.3.1</span> States, actions and rewards</h3>
+<p>The standard formal setup for reinforcement learning is the <em>Markov decision process</em>, or MDP. It has</p>
+<ul>
+<li>a set of states 𝒮 and a set of actions 𝒜,</li>
+<li>transition probabilities p(s<sub>t+1</sub> | s<sub>t</sub>, a<sub>t</sub>), the dynamics of the world,</li>
+<li>a reward function r(s<sub>t</sub>, a<sub>t</sub>), saying how good it is to take action a<sub>t</sub> in state s<sub>t</sub>,</li>
+<li>and usually a distribution p(s<sub>1</sub>) over starting states.</li>
+</ul>
+<p>The word <em>Markov</em> means the next state depends only on the current state and action, not on anything earlier, which is what makes the whole theory tractable. If the agent only sees a partial observation o<sub>t</sub> of the state (a camera image instead of the positions of everything), the problem is a <em>partially observed</em> MDP, which is harder, and we’ll mostly stick to the fully observed case. A <em>policy</em> π<sub>θ</sub>(a<sub>t</sub> | s<sub>t</sub>) is a distribution over actions given the state, and running a policy in an MDP produces a <em>trajectory</em> τ = (s<sub>1</sub>, a<sub>1</sub>, …, s<sub>T</sub>, a<sub>T</sub>) with probability</p>
+<p><span class="math display">\[
+p_\theta(\tau) = p(s_1)\prod_{t=1}^{T}\pi_\theta(a_t \mid s_t)\,p(s_{t+1} \mid s_t, a_t).
+\]</span></p>
+<p>The goal of reinforcement learning is to find the parameters that maximize the expected total reward,</p>
+<p><span class="math display">\[
+\theta^\star = \arg\max_\theta\; \mathbb{E}_{\tau\sim p_\theta(\tau)}\Big[\sum_{t=1}^{T} r(s_t, a_t)\Big].
+\]</span></p>
+<p>It’s worth noticing that once the policy is fixed, the pair (s<sub>t</sub>, a<sub>t</sub>) itself evolves as a Markov chain, with transition probabilities p((s<sub>t+1</sub>, a<sub>t+1</sub>) | (s<sub>t</sub>, a<sub>t</sub>)) = p(s<sub>t+1</sub> | s<sub>t</sub>, a<sub>t</sub>)π<sub>θ</sub>(a<sub>t+1</sub> | s<sub>t+1</sub>). So the objective can be written as a sum over the marginals of that chain, <span class="math inline">\(\sum_t \mathbb{E}_{(s_t, a_t)\sim p_\theta(s_t, a_t)}[r(s_t, a_t)]\)</span>, and in the infinite-horizon case, if the chain settles into a stationary distribution μ (the one with μ = 𝒯μ, an eigenvector of the transition operator with eigenvalue 1), the average reward per step tends to <span class="math inline">\(\mathbb{E}_{(s, a)\sim\mu}[r(s, a)]\)</span>.</p>
+<p>Two remarks about this objective will matter later. First, it’s an <em>expectation</em>, and expectations are smooth in θ even when the reward isn’t. A reward of +1 for staying on the road and −1 for falling off is a step function of the car’s position, but the <em>probability</em> of falling off changes smoothly with the policy’s parameters, which is exactly why gradient-based methods like those in <a href="02-policy-gradients.html" class="quarto-xref"><span>Chapter 2</span></a> can work at all. Second, for long or infinite horizons we usually add a <em>discount factor</em> γ &lt; 1 and maximize E[Σ<sub>t</sub> γ<sup>t</sup> r(s<sub>t</sub>, a<sub>t</sub>)]. One way to read it is that rewards sooner are worth more than rewards later, and another is that at every step there’s a probability 1 − γ that the world ends, and either way it keeps the sums finite.</p>
+</section>
+<section id="sec-value-functions" class="level3" data-number="1.3.2">
+<h3 data-number="1.3.2" class="anchored" data-anchor-id="sec-value-functions"><span class="header-section-number">1.3.2</span> Value functions</h3>
+<p>The expectation in the objective is over a whole trajectory, which is a lot to deal with at once. The trick that unlocks almost every algorithm is to break it up recursively. The <em>Q-function</em> of a policy π is the expected total reward from taking action a<sub>t</sub> in state s<sub>t</sub> and then following π,</p>
+<p><span class="math display">\[
+Q^\pi(s_t, a_t) = \sum_{t'=t}^{T}\mathbb{E}_{\pi}\big[\gamma^{t'-t}\,r(s_{t'}, a_{t'}) \mid s_t, a_t\big],
+\]</span></p>
+<p>and the <em>value function</em> is the same thing averaged over the policy’s own first action, <span class="math inline">\(V^\pi(s_t) = \mathbb{E}_{a_t\sim\pi(a_t|s_t)}[Q^\pi(s_t, a_t)]\)</span>. The objective is then just <span class="math inline">\(\mathbb{E}_{s_1}[V^\pi(s_1)]\)</span>. Two simple but really useful observations follow. If we know Q<sup>π</sup>, we can improve the policy by picking, in each state, the action with the biggest Q<sup>π</sup>(s, a), since that’s at least as good as what π does on average. And the difference A<sup>π</sup>(s, a) = Q<sup>π</sup>(s, a) − V<sup>π</sup>(s), the <em>advantage</em>, says how much better action a is than the policy’s average, so increasing the probability of actions with positive advantage improves the policy, which is the core idea of the policy gradient methods in the next chapter.</p>
+<p>The value functions satisfy recursive equations, the <em>Bellman equations</em>, which come from splitting off the first step. The total reward from (s, a) is the immediate reward plus the discounted value of wherever we land,</p>
+<p><span class="math display">\[
+Q^\pi(s, a) = r(s, a) + \gamma\,\mathbb{E}_{s' \sim p(s'|s,a)}\big[V^\pi(s')\big], \qquad V^\pi(s) = \mathbb{E}_{a\sim\pi(a|s)}\big[Q^\pi(s, a)\big].
+\]</span></p>
+<p>For a finite MDP with S states we can write these as linear algebra. Let r<sup>π</sup> be the vector of expected one-step rewards under π, r<sup>π</sup>(s) = Σ<sub>a</sub> π(a|s) r(s, a), and P<sup>π</sup> the S × S matrix of state transition probabilities under π, P<sup>π</sup>(s, s’) = Σ<sub>a</sub> π(a|s) p(s’|s, a). Then the Bellman equation for V<sup>π</sup> reads V<sup>π</sup> = r<sup>π</sup> + γP<sup>π</sup>V<sup>π</sup>, which is a linear system with the solution</p>
+<p><span class="math display">\[
+V^\pi = (I - \gamma P^\pi)^{-1} r^\pi .
+\]</span></p>
+<p>The matrix I − γP<sup>π</sup> is always invertible for γ &lt; 1, since the eigenvalues of a stochastic matrix have magnitude at most 1, so those of γP<sup>π</sup> have magnitude at most γ. So for small problems, evaluating a policy exactly takes a single call to a linear solver, and that’s what we’ll use as ground truth throughout the book.</p>
+<div id="ex-1-3-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 1.3.1 (Exact policy evaluation)</strong></span> Write <code>policy_evaluation(P, R, pi, gamma)</code>, where <code>P</code> has shape (S, A, S), <code>R</code> has shape (S, A) and <code>pi</code> has shape (S, A) with rows that sum to one, returning V<sup>π</sup> as an array of length S by solving the linear system above with <code>np.linalg.solve</code>. The check compares your answer with a Monte Carlo estimate on the gridworld for the uniformly random policy.</p>
+</div>
+<div id="de251e77" class="cell lc-exercise" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> policy_evaluation(P, R, pi, gamma):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""V^pi from (I - gamma P^pi) V = r^pi."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="68ce897b" class="cell lc-check" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    S, A <span class="op">=</span> R_grid.shape</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    pi <span class="op">=</span> np.full((S, A), <span class="fl">0.25</span>)<span class="op">;</span> gamma <span class="op">=</span> <span class="fl">0.9</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    V <span class="op">=</span> np.asarray(policy_evaluation(P_grid, R_grid, pi, gamma), <span class="bu">float</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)<span class="op">;</span> start <span class="op">=</span> <span class="dv">4</span> <span class="op">*</span> <span class="dv">5</span> <span class="op">+</span> <span class="dv">0</span>          <span class="co"># bottom-left corner</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    cum <span class="op">=</span> np.cumsum(P_grid, axis<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="dv">4000</span><span class="op">;</span> s <span class="op">=</span> np.full(n, start)<span class="op">;</span> G <span class="op">=</span> np.zeros(n)<span class="op">;</span> disc <span class="op">=</span> <span class="fl">1.0</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">70</span>):                                   <span class="co"># all episodes at once, 70 steps (0.9^70 is tiny)</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>        a <span class="op">=</span> rng.integers(<span class="dv">4</span>, size<span class="op">=</span>n)</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>        G <span class="op">+=</span> disc <span class="op">*</span> R_grid[s, a]<span class="op">;</span> disc <span class="op">*=</span> gamma</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> np.minimum((cum[s, a] <span class="op">&lt;</span> rng.random((n, <span class="dv">1</span>))).<span class="bu">sum</span>(<span class="dv">1</span>), S <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>    rets <span class="op">=</span> G</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"V(start) = </span><span class="sc">{</span>V[start]<span class="sc">:.4f}</span><span class="ss">,  Monte Carlo </span><span class="sc">{</span>np<span class="sc">.</span>mean(rets)<span class="sc">:.4f}</span><span class="ss"> ± </span><span class="sc">{</span>np<span class="sc">.</span>std(rets) <span class="op">/</span> np<span class="sc">.</span>sqrt(<span class="bu">len</span>(rets))<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    resid <span class="op">=</span> np.<span class="bu">abs</span>(V <span class="op">-</span> (np.<span class="bu">sum</span>(pi <span class="op">*</span> R_grid, <span class="dv">1</span>) <span class="op">+</span> gamma <span class="op">*</span> np.einsum(<span class="st">"sa,sap,p-&gt;s"</span>, pi, P_grid, V))).<span class="bu">max</span>()</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> V.shape <span class="op">==</span> (S,) <span class="kw">and</span> resid <span class="op">&lt;</span> <span class="fl">1e-10</span> <span class="kw">and</span> <span class="bu">abs</span>(V[start] <span class="op">-</span> np.mean(rets)) <span class="op">&lt;</span> <span class="fl">0.03</span></span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 1.3.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 1.3.1: not attempted yet</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="sec-dynamic-programming" class="level2" data-number="1.4">
+<h2 data-number="1.4" class="anchored" data-anchor-id="sec-dynamic-programming"><span class="header-section-number">1.4</span> Dynamic Programming</h2>
+<section id="sec-anatomy" class="level3" data-number="1.4.1">
+<h3 data-number="1.4.1" class="anchored" data-anchor-id="sec-anatomy"><span class="header-section-number">1.4.1</span> The anatomy of an RL algorithm</h3>
+<p>Pretty much every reinforcement learning algorithm repeats the same three steps over and over.</p>
+<ol type="1">
+<li><strong>Generate samples</strong> by running the current policy in the environment.</li>
+<li><strong>Fit a model or estimate the return</strong>, which can mean anything from just adding up the rewards along each trajectory, to fitting a Q-function, to learning a model of the dynamics.</li>
+<li><strong>Improve the policy</strong> using what the previous step learned.</li>
+</ol>
+<p>The main families of algorithms differ in how they do the second and third steps. <em>Policy gradient</em> methods (<a href="02-policy-gradients.html" class="quarto-xref"><span>Chapter 2</span></a>) directly differentiate the objective with respect to the policy’s parameters. <em>Value-based</em> methods (<a href="03-q-learning.html" class="quarto-xref"><span>Chapter 3</span></a>) estimate the Q-function of the <em>optimal</em> policy and act greedily with respect to it, with no separate policy at all. <em>Actor-critic</em> methods sit in between, estimating the value of the <em>current</em> policy and using it to improve the policy, and <em>model-based</em> methods (<a href="06-online-rl.html" class="quarto-xref"><span>Chapter 6</span></a>) learn p(s<sub>t+1</sub> | s<sub>t</sub>, a<sub>t</sub>) and then plan through it or use it to train a policy.</p>
+<p>How expensive each step is depends a lot on the setting. Generating samples on a real robot happens in real time and is often the bottleneck, while in a fast simulator it can be ten thousand times faster than real time. That’s the main reason the families differ in <em>sample efficiency</em>. <em>Off-policy</em> methods can improve the policy using data collected by older policies (or anyone else), while <em>on-policy</em> methods need fresh samples from the current policy after every change, even a tiny one. Roughly, from most to least sample efficient: model-based methods and off-policy Q-learning, then actor-critic, then on-policy policy gradients, then evolutionary and other gradient-free methods. But sample efficiency isn’t the same as wall-clock time, and the more efficient methods also tend to be less stable. Policy gradient is honest gradient ascent on the real objective, while Q-learning is a fixed-point iteration that, with neural networks, isn’t guaranteed to converge at all (we’ll see an example in <a href="03-q-learning.html#sec-q-convergence" class="quarto-xref"><span>Section 3.2</span></a>), which is one reason no single family has won.</p>
+</section>
+<section id="sec-policy-value-iteration" class="level3" data-number="1.4.2">
+<h3 data-number="1.4.2" class="anchored" data-anchor-id="sec-policy-value-iteration"><span class="header-section-number">1.4.2</span> Policy iteration and value iteration</h3>
+<p>When we know the MDP exactly and it’s small, the three-step loop can be carried out exactly, and the result is the classical <em>dynamic programming</em> algorithms of Bellman and Howard. They’re the idealized versions of everything else, so it’s worth seeing them before we start approximating.</p>
+<p><em>Policy iteration</em> alternates two steps. Evaluate the current policy exactly, V<sup>π</sup> = (I − γP<sup>π</sup>)<sup>−1</sup>r<sup>π</sup>, compute Q<sup>π</sup>(s, a) = r(s, a) + γ Σ<sub>s’</sub> p(s’ | s, a) V<sup>π</sup>(s’), and then replace the policy by the greedy one, π’(s) = argmax<sub>a</sub> Q<sup>π</sup>(s, a). Each step can only improve the policy (the <em>policy improvement theorem</em>), and since there are finitely many deterministic policies, it stops after finitely many steps at the optimal one.</p>
+<p><em>Value iteration</em> skips the full evaluation. It just applies the <em>Bellman optimality backup</em> over and over,</p>
+<p><span class="math display">\[
+V_{k+1}(s) = \max_a \Big[r(s, a) + \gamma\sum_{s'}p(s' \mid s, a)\,V_k(s')\Big],
+\]</span></p>
+<p>which is policy iteration where each evaluation is only one step long. Writing the backup as an operator, V<sub>k+1</sub> = 𝓑V<sub>k</sub>, the reason it converges is that 𝓑 is a <em>contraction</em> in the max norm, ‖𝓑V − 𝓑U‖<sub>∞</sub> ≤ γ‖V − U‖<sub>∞</sub> (we’ll prove this in <a href="03-q-learning.html#sec-q-convergence" class="quarto-xref"><span>Section 3.2</span></a>), so the distance to the unique fixed point V<sup>⋆</sup> = 𝓑V<sup>⋆</sup> shrinks by a factor of γ every iteration. The optimal policy is then greedy with respect to V<sup>⋆</sup>. That geometric convergence, at rate γ, is something you can see directly in the figure after the exercise.</p>
+<div id="ex-1-4-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 1.4.1 (Value iteration)</strong></span> Write <code>value_iteration(P, R, gamma, iters)</code>, starting from V = 0 and applying the Bellman optimality backup <code>iters</code> times, returning the final V, the greedy policy as an array of action indices, and the list of ‖V<sub>k+1</sub> − V<sub>k</sub>‖<sub>∞</sub> for each iteration. The check compares with policy iteration and confirms the geometric convergence.</p>
+</div>
+<div id="cfd04fff" class="cell lc-exercise" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> value_iteration(P, R, gamma, iters):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Returns (V, greedy actions, list of max-norm changes per iteration)."""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="4eb88e9b" class="cell lc-check" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    gamma <span class="op">=</span> <span class="fl">0.9</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    V, pol, deltas <span class="op">=</span> value_iteration(P_grid, R_grid, gamma, <span class="dv">200</span>)</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    V <span class="op">=</span> np.asarray(V, <span class="bu">float</span>)<span class="op">;</span> deltas <span class="op">=</span> np.asarray(deltas, <span class="bu">float</span>)</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># policy iteration as a reference</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    S, A <span class="op">=</span> R_grid.shape</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    pi_det <span class="op">=</span> np.zeros(S, <span class="bu">int</span>)</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">50</span>):</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>        Ppi <span class="op">=</span> P_grid[np.arange(S), pi_det]<span class="op">;</span> rpi <span class="op">=</span> R_grid[np.arange(S), pi_det]</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>        Vpi <span class="op">=</span> np.linalg.solve(np.eye(S) <span class="op">-</span> gamma <span class="op">*</span> Ppi, rpi)</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>        Q <span class="op">=</span> R_grid <span class="op">+</span> gamma <span class="op">*</span> P_grid <span class="op">@</span> Vpi</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>        pi_det <span class="op">=</span> Q.argmax(<span class="dv">1</span>)</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>    ratio <span class="op">=</span> <span class="bu">max</span>(deltas[k <span class="op">+</span> <span class="dv">1</span>] <span class="op">/</span> deltas[k] <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">40</span>) <span class="cf">if</span> deltas[k] <span class="op">&gt;</span> <span class="fl">1e-12</span>)</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"largest difference from policy iteration </span><span class="sc">{</span>np<span class="sc">.</span><span class="bu">abs</span>(V <span class="op">-</span> Vpi)<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.2e}</span><span class="ss">;  largest ratio between successive changes </span><span class="sc">{</span>ratio<span class="sc">:.4f}</span><span class="ss"> (gamma = </span><span class="sc">{</span>gamma<span class="sc">}</span><span class="ss">)"</span>)</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.<span class="bu">abs</span>(V <span class="op">-</span> Vpi).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-6</span> <span class="kw">and</span> <span class="bu">len</span>(deltas) <span class="op">==</span> <span class="dv">200</span> <span class="kw">and</span> ratio <span class="op">&lt;=</span> gamma <span class="op">+</span> <span class="fl">1e-9</span></span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 1.4.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 1.4.1: not attempted yet</code></pre>
+</div>
+</div>
+<div id="d4b5bfe5" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> vi_ref(P, R, gamma, iters):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    V <span class="op">=</span> np.zeros(R.shape[<span class="dv">0</span>])<span class="op">;</span> ch <span class="op">=</span> []</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>        Vn <span class="op">=</span> (R <span class="op">+</span> gamma <span class="op">*</span> P <span class="op">@</span> V).<span class="bu">max</span>(<span class="dv">1</span>)<span class="op">;</span> ch.append(np.<span class="bu">abs</span>(Vn <span class="op">-</span> V).<span class="bu">max</span>())<span class="op">;</span> V <span class="op">=</span> Vn</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> V, (R <span class="op">+</span> gamma <span class="op">*</span> P <span class="op">@</span> V).argmax(<span class="dv">1</span>), ch</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>V, pol, ch <span class="op">=</span> vi_ref(P_grid, R_grid, <span class="fl">0.9</span>, <span class="dv">120</span>)</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>H, W <span class="op">=</span> layout[<span class="st">"H"</span>], layout[<span class="st">"W"</span>]</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>img <span class="op">=</span> V.reshape(H, W).copy()</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (r, c) <span class="kw">in</span> <span class="bu">list</span>(layout[<span class="st">"walls"</span>]) <span class="op">+</span> [layout[<span class="st">"goal"</span>], layout[<span class="st">"pit"</span>]]:</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>    img[r, c] <span class="op">=</span> np.nan</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">3.6</span>))</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>ax[<span class="dv">0</span>].imshow(img, cmap<span class="op">=</span><span class="st">"viridis"</span>)</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>arrows <span class="op">=</span> {<span class="dv">0</span>: (<span class="dv">0</span>, <span class="op">-</span><span class="fl">0.3</span>), <span class="dv">1</span>: (<span class="fl">0.3</span>, <span class="dv">0</span>), <span class="dv">2</span>: (<span class="dv">0</span>, <span class="fl">0.3</span>), <span class="dv">3</span>: (<span class="op">-</span><span class="fl">0.3</span>, <span class="dv">0</span>)}</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> s <span class="kw">in</span> <span class="bu">range</span>(H <span class="op">*</span> W):</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>    r, c <span class="op">=</span> <span class="bu">divmod</span>(s, W)</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (r, c) <span class="kw">in</span> layout[<span class="st">"walls"</span>] <span class="kw">or</span> (r, c) <span class="kw">in</span> (layout[<span class="st">"goal"</span>], layout[<span class="st">"pit"</span>]):</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">continue</span></span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>    dx, dy <span class="op">=</span> arrows[pol[s]]</span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>    ax[<span class="dv">0</span>].arrow(c <span class="op">-</span> dx <span class="op">/</span> <span class="dv">2</span>, r <span class="op">-</span> dy <span class="op">/</span> <span class="dv">2</span>, dx, dy, head_width<span class="op">=</span><span class="fl">0.15</span>, color<span class="op">=</span><span class="st">"white"</span>, length_includes_head<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>ax[<span class="dv">0</span>].plot(layout[<span class="st">"goal"</span>][<span class="dv">1</span>], layout[<span class="st">"goal"</span>][<span class="dv">0</span>], <span class="st">"*"</span>, ms<span class="op">=</span><span class="dv">18</span>, color<span class="op">=</span><span class="st">"#E0A030"</span>)</span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>ax[<span class="dv">0</span>].plot(layout[<span class="st">"pit"</span>][<span class="dv">1</span>], layout[<span class="st">"pit"</span>][<span class="dv">0</span>], <span class="st">"X"</span>, ms<span class="op">=</span><span class="dv">14</span>, color<span class="op">=</span><span class="st">"#C04040"</span>)</span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>ax[<span class="dv">0</span>].set_xticks([])<span class="op">;</span> ax[<span class="dv">0</span>].set_yticks([])</span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>ax[<span class="dv">1</span>].semilogy(ch)<span class="op">;</span> ax[<span class="dv">1</span>].semilogy(ch[<span class="dv">0</span>] <span class="op">*</span> <span class="fl">0.9</span> <span class="op">**</span> np.arange(<span class="bu">len</span>(ch)), <span class="st">'k--'</span>, lw<span class="op">=</span><span class="fl">0.8</span>)<span class="op">;</span> ax[<span class="dv">1</span>].set_ylim(<span class="fl">1e-17</span>, <span class="dv">2</span>)<span class="op">;</span> ax[<span class="dv">1</span>].set_xlabel(<span class="st">"iteration k"</span>)<span class="op">;</span> ax[<span class="dv">1</span>].set_ylabel(<span class="st">"max change"</span>)</span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="01-reinforcement-learning_files/figure-html/cell-13-output-1.png" width="794" height="336" class="figure-img"></p>
+<figcaption>Left: the optimal values of the gridworld with γ = 0.9 (brighter is better), with the optimal action in each cell as an arrow; the star is the goal, the cross is the pit and the two blank cells are walls. Notice the paths keep a respectful distance from the pit, because slipping is possible. Right: the change ‖V_{k+1} − V_k‖ per iteration of value iteration on a log scale (blue), which falls at least as fast as γ^k (dashed).</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Everything in the rest of the book can be read as an answer to the question of what to do when we can’t do this. We usually don’t know p(s’ | s, a), so we can’t compute the expectations, the state space is usually far too big to store a table (every possible camera image is a state), and we have to learn from samples that we collect ourselves, which raises the question of which samples to collect. The next chapter takes the most direct route, which is to forget about values for a moment and differentiate the objective itself.</p>
+
+
+</section>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./index.html" class="pagination-link" aria-label="Preface">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Preface</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./02-policy-gradients.html" class="pagination-link" aria-label="Policy Gradients">
+        <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Policy Gradients</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p><a href="../">← Reinforcement Learning</a> · <a href="../../../#notes">All notes</a></p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+<p>© 2026 Hieu Nguyen</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="site_libs/quarto-contrib/livecells-0.2.0/livecells.js"></script>
+</body></html>

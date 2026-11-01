@@ -1,0 +1,471 @@
+# Offline RL {#sec-offline-rl}
+
+Every method so far collects its own data. That's the defining feature of reinforcement learning, trial and error, and it's also its biggest practical weakness, since in a lot of the settings we care about (medicine, driving, robots that cost a lot when they break, recommendation systems with real users) collecting data with a half-trained policy is expensive, slow or dangerous. Meanwhile there are often huge logs of data from whatever was done before. *Offline* reinforcement learning asks whether we can learn a good policy entirely from such a fixed dataset, without any further interaction, and ideally a policy that's *better* than the behavior that produced the data. Supervised learning on lots of data gave us models that know a lot about the world but can't do better than their data, and RL gave us optimization that can find new strategies but needs a simulator, and offline RL is an attempt to get both. This chapter explains why the naive approach fails badly, and then goes through the three ideas that make it work: constraining the policy to the data, never querying actions outside the data, and being pessimistic about values we can't check.
+
+```{python}
+#| code-fold: true
+#| code-summary: "Setup: imports, the check helper, a small deterministic maze and an offline dataset"
+#| classes: lc-autorun
+# [Setup] Run once. Imports, the check helper, a 5 x 5 deterministic grid and a fixed dataset of transitions.
+import numpy as np
+import matplotlib.pyplot as plt
+
+def check(name, test):
+    """Run test(), which returns True or False, and report the result without ever raising."""
+    try:
+        ok = test()
+    except NotImplementedError:
+        print(f"{name}: not attempted yet")
+        return
+    except Exception as err:
+        print(f"{name}: your code raised {type(err).__name__}: {err}")
+        return
+    print(f"{name}: " + ("passed" if ok else "not yet. Something is off, see the output above."))
+
+N = 5; S_N, A_N = N * N, 4; START, GOAL = 4 * N + 0, 0 * N + 4; GAMMA = 0.9
+MOVES = [(-1, 0), (0, 1), (1, 0), (0, -1)]                       # up, right, down, left
+
+def grid_step(s, a):
+    r, c = divmod(s, N)
+    nr, nc = min(max(r + MOVES[a][0], 0), N - 1), min(max(c + MOVES[a][1], 0), N - 1)
+    s2 = nr * N + nc
+    return s2, float(s2 == GOAL), s2 == GOAL
+
+def make_dataset(seed=0):
+    """Two kinds of trajectories, neither of which goes from the start to the goal: walks along the bottom row
+    from the start to the bottom-right corner (no reward), and walks up the right column to the goal."""
+    rng = np.random.default_rng(seed); data = []
+    for _ in range(30):
+        s = START
+        for _ in range(8):
+            a = 1 if rng.random() < 0.8 else int(rng.choice([0, 2]))
+            s2, r, d = grid_step(s, a); data.append((s, a, r, s2, d)); s = s2
+            if s % N == N - 1:
+                break
+    for _ in range(30):
+        s = (N - 1) * N + (N - 1)
+        for _ in range(8):
+            a = 0 if rng.random() < 0.8 else int(rng.choice([1, 3]))
+            s2, r, d = grid_step(s, a); data.append((s, a, r, s2, d)); s = s2
+            if d:
+                break
+    return [tuple(int(v) if i != 2 else v for i, v in enumerate(t)) for t in data]
+
+DATA = make_dataset()
+D_s, D_a, D_r, D_s2, D_d = (np.array(x) for x in zip(*DATA))
+
+def success(policy, max_steps=20):
+    """Does the greedy policy (an array of actions per state) reach the goal from the start?"""
+    s = START
+    for _ in range(max_steps):
+        s, r, d = grid_step(s, int(policy[s]))
+        if d:
+            return True
+    return False
+```
+
+## Learning From A Fixed Dataset {#sec-offline-setup}
+
+### The setting {#sec-offline-definition}
+
+In *on-policy* RL the data comes from the current policy, in *off-policy* RL it comes from a replay buffer of past experience that keeps growing as the agent interacts, and in *offline* RL (sometimes called batch RL) there's one dataset D = {(s~i~, a~i~, r~i~, s'~i~)} collected once by some unknown *behavior policy* π~β~, and that's it. The goal is still to find the policy with the highest expected return, but we can never try anything new.
+
+It might seem hopeless to do better than the data without trying anything, but there are a few real reasons it can work. A dataset of mixed quality contains good behavior as well as bad, and good behavior can be picked out using the rewards. A learned value function can generalize, so experience in one situation informs decisions in similar ones. And maybe most interesting, offline RL can *stitch* together pieces of different trajectories. If the data contains one trajectory from A to B and another from B to C, but none from A to C, dynamic programming can still figure out that going A → B → C is a good idea, since the value of reaching B propagates backwards along the first trajectory. Imitation can't do that, since it only copies trajectories as they are.
+
+Our maze dataset is built to need exactly that. One set of trajectories walks along the bottom row from the start to the bottom-right corner and gets no reward, and another walks from that corner up the right edge to the goal. No trajectory goes from start to goal.
+
+```{python}
+#| fig-cap: "The offline dataset in the 5 × 5 maze. Each arrow is a transition in the data, drawn at the state where it starts (thicker means more transitions); the start is the circle on the bottom left and the goal the star on the top right. The data never shows the whole path from start to goal, only its two halves."
+fig, ax = plt.subplots(figsize=(3.8, 3.8))
+counts = {}
+for s, a, r, s2, d in DATA:
+    counts[(s, a)] = counts.get((s, a), 0) + 1
+for (s, a), c in counts.items():
+    r_, c_ = divmod(s, N); dy, dx = MOVES[a]
+    ax.arrow(c_, r_, 0.35 * dx, 0.35 * dy, width=0.01 + 0.004 * c, head_width=0.12, color="#3B6FB6", length_includes_head=True)
+ax.plot(0, N - 1, "o", ms=14, color="#E07A3F"); ax.plot(N - 1, 0, "*", ms=18, color="#E0A030")
+ax.set_xlim(-0.5, N - 0.5); ax.set_ylim(N - 0.5, -0.5); ax.set_xticks(range(N)); ax.set_yticks(range(N)); ax.grid(True, color="0.9")
+ax.set_xticklabels([]); ax.set_yticklabels([])
+fig.tight_layout(); plt.show()
+print("transitions in the dataset:", len(DATA), "  distinct (state, action) pairs:", len(counts), "of", S_N * A_N)
+```
+
+### Why naive offline RL fails {#sec-offline-failure}
+
+The natural first try is to run an off-policy method like fitted Q-iteration (@sec-fqi) on the dataset and act greedily. The trouble is the max in the target, y = r + γ max~a'~ Q(s', a'). It asks the Q-function about actions a' at the next state, including actions that never appear in the data there. With a neural network, Q at those *out-of-distribution* actions is whatever the network happens to extrapolate to, and nothing in the training data ever corrects it. Worse, the max actively *seeks out* the actions whose values are erroneously high, so errors aren't just present, they're selected for. Online, that would be fine, since the agent would try the overrated action, get disappointed, and fix its estimate. Offline, it never can, and the errors propagate backwards through the Bellman backups, so the learned Q-values can end up wildly overestimated, and the greedy policy heads straight for the places where the data is thinnest. This is the same distributional shift that broke behavioral cloning in @sec-compounding-errors, but now it's caused by the optimization itself.
+
+We can mimic a network's arbitrary extrapolation in our tabular maze by initializing the Q-table with random values. Pairs in the data get corrected by the backups, pairs outside it keep their random values forever.
+
+```{python}
+#| fig-cap: "Left: naive offline Q-iteration in the maze with randomly initialized Q-values. Its estimated value of the start state (blue) climbs far above the true optimal value (dashed), because the max in the backup keeps picking up the random values of actions that never appear in the data. Right: the same estimate for a Q-function trained only on dataset actions (orange, the in-sample backup of the next sections), which settles at a sensible value."
+def offline_q_iteration(Q0, iters=60, in_sample=False):
+    Q = Q0.copy(); seen = np.zeros((S_N, A_N), bool); seen[D_s, D_a] = True; trace = []
+    for _ in range(iters):
+        if in_sample:
+            Vn = np.where(seen.any(1), np.where(seen, Q, -np.inf).max(1), 0.0)
+        else:
+            Vn = Q.max(1)
+        y = D_r + GAMMA * (1 - D_d) * Vn[D_s2]
+        Qn = Q.copy()
+        for s in range(S_N):
+            for a in range(A_N):
+                m = (D_s == s) & (D_a == a)
+                if m.any():
+                    Qn[s, a] = y[m].mean()
+        Q = Qn; trace.append(Q[START].max() if not in_sample else np.where(seen[START], Q[START], -np.inf).max())
+    return Q, np.array(trace)
+
+rng = np.random.default_rng(1)
+Q0 = rng.normal(0, 1.0, (S_N, A_N))
+Qn, tr_naive = offline_q_iteration(Q0)
+Qi, tr_in = offline_q_iteration(Q0, in_sample=True)
+true_v = GAMMA ** 7                          # 8 steps from start to goal, reward 1 on the last step
+fig, ax = plt.subplots(1, 2, figsize=(9, 3), sharey=True)
+ax[0].plot(tr_naive, color="#3B6FB6"); ax[1].plot(tr_in, color="#E07A3F")
+for a_ in ax:
+    a_.axhline(true_v, color="k", ls="--", lw=0.8); a_.set_xlabel("iteration")
+ax[0].set_ylabel("estimated V(start)")
+fig.tight_layout(); plt.show()
+print("naive greedy policy reaches the goal:", success(Qn.argmax(1)), "   in-sample policy reaches the goal:",
+      success(np.where(np.isin(np.arange(S_N * A_N).reshape(S_N, A_N), D_s * A_N + D_a), Qi, -np.inf).argmax(1)))
+```
+
+### Evaluating a policy from someone else's data {#sec-ope}
+
+A related problem is *off-policy evaluation*: estimate how well a new policy π would do using only trajectories from π~β~. The textbook answer is importance sampling. The probability of a trajectory under the two policies differs only in the action probabilities (the dynamics cancel, the same way they did in @sec-log-derivative), so
+
+$$
+J(\pi) = \mathbb{E}_{\tau\sim\pi_\beta}\Big[\prod_{t=1}^{T}\frac{\pi(a_t \mid s_t)}{\pi_\beta(a_t \mid s_t)}\sum_{t=1}^{T}\gamma^{t-1} r_t\Big],
+$$
+
+which is unbiased. But the weight is a product of T ratios, and its variance grows exponentially with the horizon. If each ratio has mean one and some spread, the variance of the product of T independent ratios is (1 + Var)^T^ − 1. A refinement that helps a bit uses causality, the same way reward-to-go did, weighting reward r~t~ only by the ratios up to time t (*per-decision* importance sampling), but the exponential blow-up remains. That's the fundamental reason offline RL methods mostly avoid importance weights and use value functions instead.
+
+::: {#ex-5-1-1 .exercise}
+[**Exercise 5.1.1 (Importance sampling evaluation)**]{.theorem-title} Write `is_estimates(logp_pi, logp_beta, rewards, gamma)`, where all three arrays have shape (n, T) for n trajectories collected by π~β~, with the log-probabilities of the taken actions under π and π~β~. Return two arrays of length n, the per-trajectory importance sampling estimates (full product of ratios times the discounted return) and the per-decision estimates Σ~t~ γ^t^ (Π~k≤t~ ρ~k~) r~t~. The check uses a two-action problem where every step's reward is the action taken, so the true value is known, and shows how the spread grows with T.
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def is_estimates(logp_pi, logp_beta, rewards, gamma):
+    """Per-trajectory (n,) ordinary and per-decision importance sampling estimates."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def test():
+    rng = np.random.default_rng(0)
+    p_beta, p_pi, gamma = 0.5, 0.7, 0.95          # probability of taking action 1, which gives reward 1
+    out = []
+    for T in [5, 20, 40]:
+        a = (rng.random((20000, T)) < p_beta).astype(float)
+        lpi = np.log(np.where(a == 1, p_pi, 1 - p_pi)); lb = np.log(np.where(a == 1, p_beta, 1 - p_beta))
+        ois, pdis = (np.asarray(v, float) for v in is_estimates(lpi, lb, a, gamma))
+        true = p_pi * (1 - gamma ** T) / (1 - gamma)
+        out.append((T, true, ois.mean(), ois.std(), pdis.mean(), pdis.std()))
+        print(f"T = {T:2d}: true {true:.3f};  ordinary IS {ois.mean():.3f} ± {ois.std():.2f};  per-decision {pdis.mean():.3f} ± {pdis.std():.2f}")
+    return (abs(out[0][2] - out[0][1]) < 0.1 and abs(out[0][4] - out[0][1]) < 0.05 and abs(out[1][4] - out[1][1]) < 0.3
+            and out[2][3] > 3 * out[0][3] and all(r[5] < r[3] for r in out))
+check("Exercise 5.1.1", test)
+```
+
+## Policy Constraints {#sec-policy-constraints}
+
+### Staying close to the data {#sec-constraint-idea}
+
+If the trouble comes from actions outside the data, the most direct fix is to not take them. *Policy constraint* methods keep the learned policy close to the behavior policy, so the Q-function only gets queried where it was trained, and the best policy *under the constraint* is one whose value estimates we can actually trust. The question is how to measure "close", and the choice matters. The KL divergence comes in two directions. The *forward* KL, KL(π~β~ ‖ π), is mode-covering, since it heavily penalizes π for putting near-zero probability anywhere π~β~ has mass, so π has to spread over all the behavior's modes, including the bad ones. The *reverse* KL, KL(π ‖ π~β~), is mode-seeking, since it penalizes π for putting mass where π~β~ has none but doesn't mind ignoring some of π~β~'s modes, which is closer to what we want (pick the good behavior in the data and ignore the bad). Really, the ideal constraint is a *support* constraint, allowing any action that π~β~ might take and forbidding only the ones it never would, but that's hard to implement, so in practice people use one of the KL versions.
+
+```{python}
+#| fig-cap: "Fitting a single Gaussian (blue) to a bimodal behavior distribution (gray) by minimizing the forward KL (left) and the reverse KL (right). The forward KL spreads the Gaussian over both modes, putting a lot of probability in the gap between them where the data has none; the reverse KL locks onto one mode."
+xs = np.linspace(-4, 4, 801); dx = xs[1] - xs[0]
+gauss = lambda m, s: np.exp(-(xs - m) ** 2 / (2 * s * s)) / (s * np.sqrt(2 * np.pi))
+pb = 0.5 * gauss(-1.5, 0.4) + 0.5 * gauss(1.5, 0.4)
+best_f = min(((m, s) for m in np.linspace(-2, 2, 81) for s in np.linspace(0.2, 2.5, 47)),
+             key=lambda ms: np.sum(pb * (np.log(pb + 1e-300) - np.log(gauss(*ms) + 1e-300))) * dx)
+best_r = min(((m, s) for m in np.linspace(-2, 2, 81) for s in np.linspace(0.2, 2.5, 47)),
+             key=lambda ms: np.sum(gauss(*ms) * (np.log(gauss(*ms) + 1e-300) - np.log(pb + 1e-300))) * dx)
+fig, ax = plt.subplots(1, 2, figsize=(9, 2.8), sharey=True)
+for a_, ms in zip(ax, [best_f, best_r]):
+    a_.fill_between(xs, pb, color="0.85"); a_.plot(xs, gauss(*ms), color="#3B6FB6", lw=2); a_.set_xlabel("action")
+fig.tight_layout(); plt.show()
+```
+
+There are two ways to impose the constraint. *Explicit* constraints add a penalty to the actor's objective. The simplest and surprisingly strong version adds a behavioral cloning term to an off-policy actor-critic, for example TD3+BC (Fujimoto and Gu, 2021) maximizes $\mathbb{E}_{(s,a)\sim\mathcal{D}}[\lambda Q(s, \pi(s)) - (\pi(s) - a)^2]$, and SAC+BC does the same with SAC's stochastic actor. These are easy to implement and work well with a carefully tuned weight, but they constrain only the current step. The other explicit option is to put the divergence into the *reward*, r̄(s, a) = r(s, a) − αD(π, π~β~), which also accounts for diverging in the future, at the cost of needing an estimate of π~β~ (as in BRAC, Wu, Tucker and Nachum, 2019).
+
+### Advantage-weighted regression {#sec-awr}
+
+*Implicit* constraints are more elegant. Take the policy improvement problem with a KL constraint to the behavior policy,
+
+$$
+\max_\pi\;\mathbb{E}_{a\sim\pi(\cdot|s)}\big[A(s, a)\big] \quad \text{such that} \quad D_{\text{KL}}\big(\pi(\cdot|s)\,\|\,\pi_\beta(\cdot|s)\big) \le \epsilon .
+$$
+
+The Lagrangian form is exactly the KL-regularized objective of @sec-kl-objective with A in place of r and π~β~ in place of π~ref~, so the solution is π^⋆^(a|s) ∝ π~β~(a|s) exp(A(s, a)/λ), where λ is the multiplier. We can't evaluate π^⋆^ directly because we don't know π~β~, but we have *samples* from π~β~, the dataset, so we project π^⋆^ onto our policy class by minimizing KL(π^⋆^ ‖ π~θ~),
+
+$$
+\begin{align}
+\arg\min_\theta D_{\text{KL}}\big(\pi^\star\,\|\,\pi_\theta\big) &= \arg\max_\theta\;\mathbb{E}_{a\sim\pi^\star(\cdot|s)}\big[\log\pi_\theta(a \mid s)\big] \notag\\
+&= \arg\max_\theta\;\sum_a\pi_\beta(a|s)\,\tfrac{1}{Z(s)}e^{A(s, a)/\lambda}\log\pi_\theta(a|s) \notag\\
+&= \arg\max_\theta\;\mathbb{E}_{(s, a)\sim\mathcal{D}}\Big[\exp\Big(\frac{1}{\lambda}A(s, a)\Big)\log\pi_\theta(a \mid s)\Big] , \tag{5.1}
+\end{align}
+$$
+
+where the first step drops the entropy of π^⋆^, which doesn't depend on θ, and the last step replaces the expectation over π~β~ by the dataset (and drops Z(s), which is harmless when the states are weighted similarly). That's *advantage-weighted regression* (Peng, Kumar and Levine, 2019, with roots in REPS and earlier work): behavioral cloning on the dataset, with each action weighted by the exponentiated advantage. It never queries an action outside the data, and the temperature λ sets how picky it is, with large λ giving plain behavioral cloning and small λ concentrating on the best actions in the data. In practice the weights are clipped (at 100, say) to keep a few huge ones from taking over. Using it as the actor in an actor-critic loop with a Q-function trained on the data gives AWAC (Nair and colleagues, 2020).
+
+::: {#ex-5-2-1 .exercise}
+[**Exercise 5.2.1 (AWR for a Gaussian policy)**]{.theorem-title} For one state with dataset actions a~i~ and their advantages A~i~, the weighted maximum likelihood fit of a Gaussian is the weighted mean and weighted standard deviation. Write `awr_gaussian(actions, adv, lam, w_max=100.0)`, which computes the weights w~i~ = min(exp(A~i~/λ), w~max~) and returns the weighted mean and standard deviation. The check uses bimodal behavior data where the right mode has higher advantage, and confirms that small λ picks out the good mode while large λ approaches plain behavioral cloning.
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def awr_gaussian(actions, adv, lam, w_max=100.0):
+    """Advantage-weighted maximum likelihood Gaussian fit. Returns (mean, std)."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def awr_data(seed=0):
+    rng = np.random.default_rng(seed)
+    a = np.r_[rng.normal(-1.5, 0.3, 500), rng.normal(1.5, 0.3, 500)]
+    adv = -(a - 1.6) ** 2 + 1.0                 # the best actions in the data are near 1.6
+    return a, adv - adv.mean()
+
+def test():
+    a, adv = awr_data()
+    m_small, s_small = awr_gaussian(a, adv, 0.2)
+    m_big, s_big = awr_gaussian(a, adv, 1e6)
+    print(f"lambda = 0.2: mean {m_small:.3f}, std {s_small:.3f};   lambda = 1e6: mean {m_big:.3f}, std {s_big:.3f}  (BC: {a.mean():.3f}, {a.std():.3f})")
+    return 1.3 < m_small < 1.8 and s_small < 0.5 and abs(m_big - a.mean()) < 1e-3 and abs(s_big - a.std()) < 1e-3
+check("Exercise 5.2.1", test)
+```
+
+```{python}
+#| fig-cap: "AWR on bimodal behavior data (gray histogram) whose advantage is highest near a = 1.6. The fitted Gaussians for λ = 100 (lightest, essentially behavioral cloning, which straddles both modes), λ = 2 and λ = 0.2 (darkest, concentrated on the good mode, and still inside the data)."
+def awr_ref(a, adv, lam, w_max=100.0):
+    w = np.minimum(np.exp(adv / lam), w_max); m = np.sum(w * a) / w.sum()
+    return m, np.sqrt(np.sum(w * (a - m) ** 2) / w.sum())
+a_d, adv_d = awr_data()
+fig, ax = plt.subplots(figsize=(6.5, 3))
+ax.hist(a_d, bins=60, density=True, color="0.85")
+for k, lam in enumerate([100.0, 2.0, 0.2]):
+    m, s = awr_ref(a_d, adv_d, lam)
+    ax.plot(xs, gauss(m, s), color=plt.cm.Blues(0.45 + 0.25 * k), lw=2, label=f"λ = {lam}")
+ax.set_xlabel("action"); ax.legend(fontsize=8)
+fig.tight_layout(); plt.show()
+```
+
+## Implicit Q-Learning {#sec-iql}
+
+### Never leaving the data {#sec-iql-idea}
+
+AWR needs an advantage function, which still has to come from a Q-function, and training that Q-function with the usual target r + γ max~a'~Q(s', a') brings back the out-of-distribution max. *Implicit Q-learning* (IQL, Kostrikov, Nair and Levine, 2021) asks whether we can do the whole thing, including the value backup, without ever evaluating Q at an action that's not in the dataset. The max over all actions is the problem. What we'd like instead is the max over actions *that the data supports*, and IQL gets an approximation to that from a statistical trick, *expectile regression*.
+
+Train a separate value network V(s) to fit the Q-values of the dataset's actions at each state, Q(s, a) for (s, a) ∈ D, with an asymmetric squared loss, and train Q on targets that use V at the next state,
+
+$$
+L_V = \mathbb{E}_{(s,a)\sim\mathcal{D}}\Big[\ell_2^\tau\big(Q(s, a) - V(s)\big)\Big], \qquad L_Q = \mathbb{E}_{(s,a,r,s')\sim\mathcal{D}}\Big[\big(r + \gamma V(s') - Q(s, a)\big)^2\Big],
+$$
+
+with ℓ~2~^τ^(u) = |τ − 𝟙(u < 0)| u². Every quantity here involves only dataset pairs (s, a) and dataset next states s', so no out-of-distribution action is ever queried. Then the policy is extracted with AWR, using A(s, a) = Q(s, a) − V(s).
+
+### Expectiles {#sec-expectiles}
+
+Why does that asymmetric loss give something like a max? With τ = 0.5, ℓ~2~^τ^ is half the ordinary squared loss and the minimizer is the mean. With τ > 0.5, positive errors (Q above V) cost more than negative ones, so the best V sits above the mean. To see exactly where, take a random variable X (the Q-values of the dataset actions at a state) and minimize E[ℓ~2~^τ^(X − m)] over m. Splitting the expectation by the sign of X − m, the loss is g(m) = τE[(X − m)~+~²] + (1 − τ)E[(m − X)~+~²], and differentiating,
+
+$$
+g'(m) = -2\tau\,\mathbb{E}\big[(X-m)_+\big] + 2(1-\tau)\,\mathbb{E}\big[(m-X)_+\big] , \tag{5.2}
+$$
+
+and setting this to zero shows that the minimizer m~τ~, called the τ-*expectile*, balances the expected excess above it against the expected shortfall below it, in the ratio τ(E[(X − m)~+~]) = (1 − τ)E[(m − X)~+~]. As τ → 1 the excess above m has to vanish, which happens only when m reaches the top of the distribution's support, so m~τ~ → sup X. Applied to the Q-values of the actions in the data, the expectile with τ close to 1 approximates the value of the best action *that appears in the data*, which is just what we wanted. In practice τ around 0.7 to 0.9 works well, since τ = 1 exactly would be too sensitive to noise.
+
+::: {#ex-5-3-1 .exercise}
+[**Exercise 5.3.1 (Expectiles)**]{.theorem-title} Write `expectile(x, tau)`, which returns the τ-expectile of the samples in the array `x`. The balance condition (5.2) is monotone in m, so bisection between min(x) and max(x) works well (60 iterations is plenty). The check compares with a brute-force minimization of the loss and confirms that τ = 0.5 gives the mean and that the expectile increases towards the max as τ → 1.
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def expectile(x, tau):
+    """The tau-expectile of the samples x."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def test():
+    rng = np.random.default_rng(0)
+    x = np.r_[rng.normal(0, 1, 300), rng.normal(3, 0.3, 30)]
+    grid = np.linspace(x.min(), x.max(), 20001)
+    brute = lambda t: grid[np.argmin([np.mean(np.abs(t - (x - m < 0)) * (x - m) ** 2) for m in grid[::20]]) * 20]
+    vals = [expectile(x, t) for t in [0.5, 0.7, 0.9, 0.99, 0.9999]]
+    print("expectiles at tau = 0.5, 0.7, 0.9, 0.99, 0.9999:", np.round(vals, 3), " max of the samples:", round(x.max(), 3))
+    return (abs(vals[0] - x.mean()) < 1e-6 and abs(vals[2] - brute(0.9)) < 0.01 and np.all(np.diff(vals) > 0)
+            and x.max() - vals[-1] < 0.25)
+check("Exercise 5.3.1", test)
+```
+
+```{python}
+#| fig-cap: "Expectiles of a sample of Q-values (histogram) for τ = 0.5 (the mean), 0.7, 0.9 and 0.99, light to dark. As τ grows they move towards the largest values in the sample, without ever going beyond them."
+def expectile_ref(x, tau, iters=60):
+    lo, hi = x.min(), x.max()
+    for _ in range(iters):
+        m = 0.5 * (lo + hi)
+        if tau * np.mean(np.maximum(x - m, 0)) > (1 - tau) * np.mean(np.maximum(m - x, 0)):
+            lo = m
+        else:
+            hi = m
+    return 0.5 * (lo + hi)
+rng = np.random.default_rng(0); xq = np.r_[rng.normal(0, 1, 300), rng.normal(3, 0.3, 30)]
+fig, ax = plt.subplots(figsize=(6.5, 2.8))
+ax.hist(xq, bins=50, color="0.85")
+for k, t in enumerate([0.5, 0.7, 0.9, 0.99]):
+    ax.axvline(expectile_ref(xq, t), color=plt.cm.Blues(0.4 + 0.2 * k), lw=2, label=f"τ = {t}")
+ax.set_xlabel("Q-value"); ax.legend(fontsize=8)
+fig.tight_layout(); plt.show()
+```
+
+Here's tabular IQL on the maze, starting from the same random Q-values that broke naive Q-iteration. The V-update takes the expectile over the dataset actions at each state, the Q-update uses only dataset transitions, and the policy is extracted by picking, in each state, the dataset action with the largest advantage (AWR with a very small temperature).
+
+```{python}
+#| fig-cap: "Tabular IQL on the maze dataset with τ = 0.9. The arrows show the extracted policy at every state that appears in the data, and the blue path is the greedy rollout from the start, which stitches the two halves of the data together and reaches the goal in the shortest possible eight steps."
+def iql_tabular(Q0, tau=0.9, iters=80):
+    Q = Q0.copy(); V = np.zeros(S_N)
+    for _ in range(iters):
+        for s in np.unique(D_s):
+            V[s] = expectile_ref(Q[s, D_a[D_s == s]], tau) if np.sum(D_s == s) > 1 else Q[s, D_a[D_s == s]][0]
+        y = D_r + GAMMA * (1 - D_d) * V[D_s2]
+        for s in range(S_N):
+            for a in range(A_N):
+                m = (D_s == s) & (D_a == a)
+                if m.any():
+                    Q[s, a] = y[m].mean()
+    seen = np.zeros((S_N, A_N), bool); seen[D_s, D_a] = True
+    return Q, V, np.where(seen, Q - V[:, None], -np.inf).argmax(1)
+
+Q_iql, V_iql, pol_iql = iql_tabular(Q0)
+fig, ax = plt.subplots(figsize=(3.8, 3.8))
+for s in np.unique(D_s):
+    r_, c_ = divmod(s, N); dy, dx = MOVES[pol_iql[s]]
+    ax.arrow(c_, r_, 0.35 * dx, 0.35 * dy, width=0.02, head_width=0.13, color="0.6", length_includes_head=True)
+s, path = START, [START]
+for _ in range(20):
+    s, r, d = grid_step(s, int(pol_iql[s])); path.append(s)
+    if d: break
+pr, pc = np.divmod(path, N); ax.plot(pc, pr, "-", color="#3B6FB6", lw=3, alpha=0.7)
+ax.plot(0, N - 1, "o", ms=14, color="#E07A3F"); ax.plot(N - 1, 0, "*", ms=18, color="#E0A030")
+ax.set_xlim(-0.5, N - 0.5); ax.set_ylim(N - 0.5, -0.5); ax.set_xticks([]); ax.set_yticks([])
+fig.tight_layout(); plt.show()
+print("IQL reaches the goal in", len(path) - 1, "steps;  V(start) =", round(V_iql[START], 4), " (true optimal", round(GAMMA ** 7, 4), ")")
+```
+
+## Conservative Q-Learning {#sec-cql}
+
+### Pushing down on what we can't check {#sec-cql-objective}
+
+The third approach goes after the overestimation directly. *Conservative Q-learning* (CQL, Kumar, Zhou, Tucker and Levine, 2020) adds a term to the Q-function's training loss that pushes Q-values *down* on actions the current policy likes and *up* on the actions in the data,
+
+$$
+\min_Q\;\alpha\,\mathcal{R}(Q) + \frac{1}{2}\,\mathbb{E}_{(s,a,s')\sim\mathcal{D}}\Big[\big(Q(s, a) - \mathcal{B}^\pi\hat{Q}(s, a)\big)^2\Big],
+$$
+
+where the penalty is
+
+$$
+\mathcal{R}(Q) = \mathbb{E}_{s\sim\mathcal{D},\,a\sim\mu(\cdot|s)}\big[Q(s, a)\big] - \mathbb{E}_{(s,a)\sim\mathcal{D}}\big[Q(s, a)\big],
+$$
+
+with μ a distribution chosen to find the actions with large Q-values (the policy, or the soft-max over actions) and the second term is the usual Bellman error. If an action's value is overestimated, the policy will pick it, μ will put mass on it, and the penalty will push it back down. On actions that appear in the data, the two terms balance, so the data's own actions aren't pushed down.
+
+How conservative is the result? In the tabular case we can solve for the fixed point. Setting the derivative of the objective with respect to Q(s, a) to zero, where the data has state s with frequency proportional to π~β~(a|s) for action a, gives απ~β~(a|s)(μ(a|s)/π~β~(a|s) − 1) + π~β~(a|s)(Q(s, a) − 𝓑^π^Q̂(s, a)) = 0, so each iteration is the ordinary backup minus a correction,
+
+$$
+\hat{Q}^{k+1}(s, a) = \mathcal{B}^\pi\hat{Q}^k(s, a) - \alpha\Big(\frac{\mu(a \mid s)}{\pi_\beta(a \mid s)} - 1\Big).
+$$
+
+The correction can be negative for some actions, but it's always pessimistic *on average under μ*, since
+
+$$
+\begin{align}
+\mathbb{E}_{a\sim\mu}\Big[\frac{\mu(a|s)}{\pi_\beta(a|s)} - 1\Big] &= \sum_a\mu(a|s)\frac{\mu(a|s) - \pi_\beta(a|s)}{\pi_\beta(a|s)} \notag\\
+&= \sum_a\frac{\big(\mu(a|s) - \pi_\beta(a|s)\big)^2}{\pi_\beta(a|s)} + \sum_a\big(\mu(a|s) - \pi_\beta(a|s)\big) \notag\\
+&= \sum_a\frac{\big(\mu(a|s) - \pi_\beta(a|s)\big)^2}{\pi_\beta(a|s)} \notag\\
+&\ge 0 , \tag{5.3}
+\end{align}
+$$
+
+where the second line adds and subtracts Σ~a~π~β~(μ − π~β~)/π~β~ = Σ~a~(μ − π~β~), which is zero since both are distributions. So the value of the policy, E~a∼μ~[Q̂(s, a)], is pushed below its true value, by an amount that grows the further μ strays from the data, and Kumar and colleagues show that with α large enough the learned values are a lower bound on the true ones. Optimizing a policy against a lower bound is safe in the way offline RL needs, since overrated actions can't fool it. A common choice is the CQL(𝓗) variant, which takes μ to be the soft-max of Q, turning the first expectation into log Σ~a~ exp Q(s, a), the soft maximum from @sec-max-ent.
+
+::: {#ex-5-4-1 .exercise}
+[**Exercise 5.4.1 (The CQL penalty)**]{.theorem-title} For a tabular Q of shape (S, A) and dataset arrays `s` and `a`, write `cql_penalty(Q, s, a)`, returning the CQL(𝓗) regularizer (1/n)Σ~i~[log Σ~b~ exp Q(s~i~, b) − Q(s~i~, a~i~)] and its gradient with respect to Q. Each data point contributes softmax(Q(s~i~, ·)) − $e_{a_i}$ to row s~i~ of the gradient, divided by n. The check compares with finite differences.
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def cql_penalty(Q, s, a):
+    """CQL(H) regularizer and its gradient with respect to Q (same shape as Q)."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def test():
+    rng = np.random.default_rng(0)
+    Q = rng.normal(size=(6, 4)); s = rng.integers(6, size=40); a = rng.integers(4, size=40)
+    val, g = cql_penalty(Q, s, a)
+    num = np.zeros_like(Q)
+    for i in range(6):
+        for j in range(4):
+            e = np.zeros_like(Q); e[i, j] = 1e-6
+            num[i, j] = (cql_penalty(Q + e, s, a)[0] - cql_penalty(Q - e, s, a)[0]) / 2e-6
+    print(f"penalty {val:.4f};  largest gradient error {np.abs(np.asarray(g) - num).max():.2e}")
+    return np.abs(np.asarray(g) - num).max() < 1e-6 and val > 0
+check("Exercise 5.4.1", test)
+```
+
+```{python}
+#| fig-cap: "Tabular CQL on the maze, starting from the same random Q-values as before, for different penalty weights α. Left: the fraction of states in the data where some action *outside* the data looks best; dots mark the values of α for which the greedy policy reaches the goal. Right: how far, on average, the best out-of-data action sits below the best action in the data. Without the penalty a few out-of-data actions look best and the policy wanders off; with it they're pushed further and further down."
+def cql_tabular(Q0, alpha, iters=500, lr=0.5):
+    Q = Q0.copy()
+    for _ in range(iters):
+        y = D_r + GAMMA * (1 - D_d) * Q.max(1)[D_s2]
+        g = np.zeros_like(Q)
+        np.add.at(g, (D_s, D_a), Q[D_s, D_a] - y)                      # Bellman error on the data
+        p = np.exp(Q[D_s] - Q[D_s].max(1, keepdims=True)); p /= p.sum(1, keepdims=True)
+        pen = p.copy(); pen[np.arange(len(D_s)), D_a] -= 1                # gradient of the CQL(H) penalty
+        np.add.at(g, D_s, alpha * pen)
+        cnt = np.bincount(D_s, minlength=S_N)[:, None]
+        Q -= lr * g / np.maximum(cnt, 1)
+    return Q
+
+seen = np.zeros((S_N, A_N), bool); seen[D_s, D_a] = True
+states = [s for s in np.unique(D_s) if (~seen[s]).any()]
+alphas = [0.0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5]
+gaps, ok, frac = [], [], []
+for al in alphas:
+    Qc = cql_tabular(Q0, al)
+    d = [np.where(~seen[s], Qc[s], -np.inf).max() - np.where(seen[s], Qc[s], -np.inf).max() for s in states]
+    gaps.append(np.mean(d)); frac.append(np.mean(np.array(d) > 0)); ok.append(success(Qc.argmax(1)))
+fig, ax = plt.subplots(1, 2, figsize=(9, 3))
+ax[0].plot(alphas, frac, "-", color="#3B6FB6")
+ax[0].plot([a for a, o in zip(alphas, ok) if o], [v for v, o in zip(frac, ok) if o], "o", color="#3B6FB6")
+ax[0].set_ylabel("fraction of states")
+ax[1].plot(alphas, gaps, "-", color="#E07A3F"); ax[1].set_ylabel("best outside − best inside")
+for a_ in ax:
+    a_.set_xscale("symlog", linthresh=0.01); a_.set_xlim(0, 0.6); a_.set_xlabel("α")
+fig.tight_layout(); plt.show()
+print("reaches the goal:", dict(zip(alphas, ok)))
+```
+
+## Offline Then Online {#sec-offline-to-online}
+
+Offline RL is rarely the end of the story. The more realistic workflow is to pre-train offline on whatever data exists, then fine-tune with a modest amount of online interaction, the same way language models are pre-trained and then fine-tuned. This turns out to be harder than it sounds. The pessimism that makes offline methods work also makes them underestimate actions the data didn't cover, so when online training starts, the agent spends a while unlearning its pessimism, and performance often *drops* at first before improving. Conservatism and exploration pull in opposite directions, and finding one algorithm that does both well is still an active research problem.
+
+A few ideas work well in practice. A deceptively simple baseline (RLPD, Ball, Smith, Kostrikov and Levine, 2023) skips offline pre-training entirely, and just runs an ordinary off-policy method like SAC from scratch online, but samples half of every training batch from the offline data and half from the online replay buffer, with a few stabilizing tricks. It's hard to beat, which is a little unsatisfying, and we'll see a tabular version of it in @sec-prior-data. Policies represented by diffusion or flow models (@sec-flow-matching) also seem to help a lot, possibly because they can represent multimodal behavior in the data without having to collapse onto one mode, and flow Q-learning (FQL, Park, Li and Levine, 2025) makes them practical by distilling the flow policy into a one-step policy that's trained against the critic with a behavioral regularizer, the same structure as SAC+BC. And model-based offline methods like MOPO and MOReL (2020) learn a dynamics model from the data and penalize the reward by the model's uncertainty, so the policy avoids regions where the model is guessing, which is the model-based version of CQL's pessimism, with COMBO (2021) applying CQL's penalty directly to model-generated data. The next chapter picks up the online side of this, how to explore and how to use models and prior data once interaction is allowed again.

@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.20">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>6&nbsp; Online RL – Reinforcement Learning</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./references.html" rel="next">
+<link href="./05-offline-rl.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-da0f4d964b336c7357bd1e6e7fe8ee30.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-42a672b7a9700d1436569573ce3dcc0e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/quarto-contrib/livecells-0.2.0/livecells.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script>window.LIVECELLS_CONFIG = {"server": "http://127.0.0.1:8888", "kernelName": "python3", "pyodide": "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/", "packages": ["numpy", "matplotlib"]};</script>
+  <script defer="" src="mathjax/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./06-online-rl.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Online RL</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto"><div class="quarto-sidebar-header"><div class="sidebar-header-item">
+<p><a href="../">← Course page</a></p>
+</div></div>
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">Reinforcement Learning</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-reinforcement-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Reinforcement Learning</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-policy-gradients.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Policy Gradients</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-q-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Q Learning</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-llm-rl.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">LLM Reinforcement Learning</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-offline-rl.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Offline RL</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-online-rl.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Online RL</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active" data-toc-expanded="1">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#sec-bandits" id="toc-sec-bandits" class="nav-link active" data-scroll-target="#sec-bandits"><span class="header-section-number">6.1</span> Exploration In Bandits</a>
+  <ul class="collapse">
+  <li><a href="#sec-explore-exploit" id="toc-sec-explore-exploit" class="nav-link" data-scroll-target="#sec-explore-exploit"><span class="header-section-number">6.1.1</span> Exploration versus exploitation</a></li>
+  <li><a href="#sec-ucb" id="toc-sec-ucb" class="nav-link" data-scroll-target="#sec-ucb"><span class="header-section-number">6.1.2</span> Optimism in the face of uncertainty</a></li>
+  </ul></li>
+  <li><a href="#sec-exploration-bonuses" id="toc-sec-exploration-bonuses" class="nav-link" data-scroll-target="#sec-exploration-bonuses"><span class="header-section-number">6.2</span> Exploration Bonuses</a>
+  <ul class="collapse">
+  <li><a href="#sec-count-bonus" id="toc-sec-count-bonus" class="nav-link" data-scroll-target="#sec-count-bonus"><span class="header-section-number">6.2.1</span> Counts in MDPs</a></li>
+  <li><a href="#sec-pseudo-counts" id="toc-sec-pseudo-counts" class="nav-link" data-scroll-target="#sec-pseudo-counts"><span class="header-section-number">6.2.2</span> Pseudo-counts and novelty</a></li>
+  </ul></li>
+  <li><a href="#sec-model-based" id="toc-sec-model-based" class="nav-link" data-scroll-target="#sec-model-based"><span class="header-section-number">6.3</span> Model-Based RL</a>
+  <ul class="collapse">
+  <li><a href="#sec-learning-dynamics" id="toc-sec-learning-dynamics" class="nav-link" data-scroll-target="#sec-learning-dynamics"><span class="header-section-number">6.3.1</span> Learning the dynamics</a></li>
+  <li><a href="#sec-cem" id="toc-sec-cem" class="nav-link" data-scroll-target="#sec-cem"><span class="header-section-number">6.3.2</span> Planning by sampling</a></li>
+  <li><a href="#sec-dyna" id="toc-sec-dyna" class="nav-link" data-scroll-target="#sec-dyna"><span class="header-section-number">6.3.3</span> Models as data generators</a></li>
+  </ul></li>
+  <li><a href="#sec-prior-data" id="toc-sec-prior-data" class="nav-link" data-scroll-target="#sec-prior-data"><span class="header-section-number">6.4</span> Using Prior Data Online</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span id="sec-online-rl" class="quarto-section-identifier"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Online RL</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>The last chapter was about learning without ever touching the environment. This one goes back to the other extreme, where the agent interacts as much as it likes but has to be smart about <em>how</em>, and it collects three questions that every online method has to answer. The first is exploration, which is how to find rewards that are hard to stumble on, and how to trade off trying new things against doing what already seems to work. The second is models, whether it helps to learn how the world works and plan with that, instead of learning a policy or value function directly. And the third is prior data, how to use whatever offline data we already have to make online learning faster. We’ll start with the simplest setting where exploration can be analyzed exactly, multi-armed bandits, and work up from there.</p>
+<div id="37973b3d" class="cell lc-autorun" data-execution_count="1">
+<details class="code-fold">
+<summary>Setup: imports and the check helper</summary>
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># [Setup] Run once. Imports and the helper used by every check cell.</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> check(name, test):</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Run test(), which returns True or False, and report the result without ever raising."""</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> test()</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">NotImplementedError</span>:</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: not attempted yet"</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> err:</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: your code raised </span><span class="sc">{</span><span class="bu">type</span>(err)<span class="sc">.</span><span class="va">__name__</span><span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>err<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: "</span> <span class="op">+</span> (<span class="st">"passed"</span> <span class="cf">if</span> ok <span class="cf">else</span> <span class="st">"not yet. Something is off, see the output above."</span>))</span></code></pre></div>
+</details>
+</div>
+<section id="sec-bandits" class="level2" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="sec-bandits"><span class="header-section-number">6.1</span> Exploration In Bandits</h2>
+<section id="sec-explore-exploit" class="level3" data-number="6.1.1">
+<h3 data-number="6.1.1" class="anchored" data-anchor-id="sec-explore-exploit"><span class="header-section-number">6.1.1</span> Exploration versus exploitation</h3>
+<p>Why are some RL problems easy while others are nearly impossible? A lot of the time what separates them is how hard it is to <em>find the reward</em>, more than how hard the control itself is. In the Atari game Montezuma’s Revenge you get points for picking up a key and for opening a door, but the sequence of things you need to do to get there is long, and a random agent basically never does it, while a person understands that keys open doors and skulls are bad. Exploration shows up in two related forms. One is discovering long sequences of behavior whose individual steps aren’t rewarded at all, and the other is deciding, at every moment, whether to <em>exploit</em> what we know (go to the favourite restaurant, show the ad that’s done best so far, drill where we’ve found oil) or <em>explore</em> something new in the hope it’s even better. They’re really the same problem, and both need some way of valuing information.</p>
+<p>The cleanest setting to think about this is the <em>multi-armed bandit</em>, a one-step problem (no states) with K actions, the “arms”, where pulling arm a gives a random reward with an unknown mean μ<sub>a</sub>. The best arm has mean μ<sup>⋆</sup> = max<sub>a</sub> μ<sub>a</sub>, and we measure how well a strategy does by its <em>regret</em> after T pulls, the expected reward we lost compared with always pulling the best arm,</p>
+<p><span class="math display">\[
+\text{Reg}(T) = T\mu^\star - \mathbb{E}\Big[\sum_{t=1}^{T} r_t\Big].
+\]</span></p>
+<p>A strategy that never stops exploring at a fixed rate (ε-greedy with constant ε, say) has regret that grows linearly in T, since it keeps pulling bad arms a fixed fraction of the time, and a strategy that stops exploring too early also has linear regret, since it might lock onto the wrong arm forever. The best possible regret grows like log T (a lower bound due to Lai and Robbins, 1985), and there are simple strategies that achieve it.</p>
+</section>
+<section id="sec-ucb" class="level3" data-number="6.1.2">
+<h3 data-number="6.1.2" class="anchored" data-anchor-id="sec-ucb"><span class="header-section-number">6.1.2</span> Optimism in the face of uncertainty</h3>
+<p>The idea behind the <em>upper confidence bound</em> (UCB) strategy is to be optimistic, to act as if each arm is as good as it could plausibly be given the data so far. An arm that’s been pulled only a few times has a wide range of plausible means, so its optimistic value is high and it gets tried. An arm that’s been pulled a lot has a tight range, and it only gets pulled if it’s actually good. The confidence range comes from Hoeffding’s inequality. If rewards are in [0, 1] and arm a has been pulled N<sub>a</sub> times with sample mean μ̂<sub>a</sub>, then for any c &gt; 0, P(μ<sub>a</sub> &gt; μ̂<sub>a</sub> + c) ≤ exp(−2N<sub>a</sub>c²). Choosing c so that this probability is a small δ gives the bound</p>
+<p><span class="math display">\[
+\begin{align}
+\exp\big(-2N_a c^2\big) &amp;= \delta \notag\\
+-2N_a c^2 &amp;= \log\delta \notag\\
+c &amp;= \sqrt{\frac{\log(1/\delta)}{2N_a}} , \tag{6.1}
+\end{align}
+\]</span></p>
+<p>and letting δ shrink like 1/t<sup>4</sup> over time (so that over the whole run the bounds are violated only finitely often) gives the classic <em>UCB1</em> rule of Auer, Cesa-Bianchi and Fischer (2002),</p>
+<p><span class="math display">\[
+a_t = \arg\max_a\;\hat{\mu}_a + \sqrt{\frac{2\ln t}{N_a}} ,
+\]</span></p>
+<p>whose regret grows like O(log T), with a constant that depends on how close the arms’ means are. The other famous strategy is <em>Thompson sampling</em> (Thompson, 1933, rediscovered decades later), which keeps a Bayesian posterior over each arm’s mean, samples one plausible mean for each arm from its posterior, and pulls the arm whose sample is largest. For rewards that are 0 or 1, the posterior of each arm is a Beta distribution, Beta(1 + successes, 1 + failures), so it’s a two-line algorithm, and it often works even better than UCB in practice. A third viewpoint, mostly of theoretical interest, treats exploration as a partially observed problem whose hidden state is the arms’ true means, and solves for the <em>Bayes-optimal</em> strategy, which is the best possible but intractable except in tiny cases.</p>
+<div id="ex-6-1-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 6.1.1 (UCB1)</strong></span> Write <code>ucb1(means, T, rng)</code> for a Bernoulli bandit whose arms pay 1 with probability <code>means[a]</code> and 0 otherwise. Pull every arm once, then follow the UCB1 rule, and return the array of <em>expected</em> regret per step, <span class="math inline">\(\mu^\star - \mu_{a_t}\)</span> (using the true means, so the curve is less noisy). The check compares the cumulative regret with ε-greedy over 8000 pulls and confirms that it grows much more slowly than linearly.</p>
+</div>
+<div id="7dbc2ae4" class="cell lc-exercise" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ucb1(means, T, rng):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""UCB1 on a Bernoulli bandit. Returns per-step expected regret, an array of length T."""</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="520c8b4e" class="cell lc-check" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> eps_greedy(means, T, rng, eps<span class="op">=</span><span class="fl">0.1</span>):</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> <span class="bu">len</span>(means)<span class="op">;</span> n <span class="op">=</span> np.zeros(K)<span class="op">;</span> s <span class="op">=</span> np.zeros(K)<span class="op">;</span> reg <span class="op">=</span> np.zeros(T)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(T):</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>        a <span class="op">=</span> rng.integers(K) <span class="cf">if</span> (rng.random() <span class="op">&lt;</span> eps <span class="kw">or</span> t <span class="op">&lt;</span> K) <span class="cf">else</span> np.argmax(s <span class="op">/</span> np.maximum(n, <span class="dv">1</span>))</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> <span class="bu">float</span>(rng.random() <span class="op">&lt;</span> means[a])<span class="op">;</span> n[a] <span class="op">+=</span> <span class="dv">1</span><span class="op">;</span> s[a] <span class="op">+=</span> r<span class="op">;</span> reg[t] <span class="op">=</span> <span class="bu">max</span>(means) <span class="op">-</span> means[a]</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> reg</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> thompson(means, T, rng):</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> <span class="bu">len</span>(means)<span class="op">;</span> a_ <span class="op">=</span> np.ones(K)<span class="op">;</span> b_ <span class="op">=</span> np.ones(K)<span class="op">;</span> reg <span class="op">=</span> np.zeros(T)</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(T):</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        a <span class="op">=</span> np.argmax(rng.beta(a_, b_))<span class="op">;</span> r <span class="op">=</span> <span class="bu">float</span>(rng.random() <span class="op">&lt;</span> means[a])</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        a_[a] <span class="op">+=</span> r<span class="op">;</span> b_[a] <span class="op">+=</span> <span class="dv">1</span> <span class="op">-</span> r<span class="op">;</span> reg[t] <span class="op">=</span> <span class="bu">max</span>(means) <span class="op">-</span> means[a]</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> reg</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    means <span class="op">=</span> np.array([<span class="fl">0.1</span>, <span class="fl">0.3</span>, <span class="fl">0.5</span>, <span class="fl">0.8</span>, <span class="fl">0.6</span>])</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    R_ucb <span class="op">=</span> np.mean([np.cumsum(ucb1(means, <span class="dv">8000</span>, rng)) <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">6</span>)], <span class="dv">0</span>)</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>    R_eps <span class="op">=</span> np.mean([np.cumsum(eps_greedy(means, <span class="dv">8000</span>, rng)) <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">6</span>)], <span class="dv">0</span>)</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"cumulative regret at T = 1000 and 8000:  UCB1 </span><span class="sc">{</span>R_ucb[<span class="dv">999</span>]<span class="sc">:.1f}</span><span class="ss">, </span><span class="sc">{</span>R_ucb[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:.1f}</span><span class="ss">;  epsilon-greedy </span><span class="sc">{</span>R_eps[<span class="dv">999</span>]<span class="sc">:.1f}</span><span class="ss">, </span><span class="sc">{</span>R_eps[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:.1f}</span><span class="ss">"</span>)</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R_ucb[<span class="op">-</span><span class="dv">1</span>] <span class="op">&lt;</span> R_eps[<span class="op">-</span><span class="dv">1</span>] <span class="kw">and</span> (R_ucb[<span class="op">-</span><span class="dv">1</span>] <span class="op">-</span> R_ucb[<span class="dv">999</span>]) <span class="op">&lt;</span> <span class="fl">1.5</span> <span class="op">*</span> R_ucb[<span class="dv">999</span>]</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 6.1.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 6.1.1: not attempted yet</code></pre>
+</div>
+</div>
+<div id="5769a6e2" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ucb1_ref(means, T, rng):</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> <span class="bu">len</span>(means)<span class="op">;</span> n <span class="op">=</span> np.zeros(K)<span class="op">;</span> s <span class="op">=</span> np.zeros(K)<span class="op">;</span> reg <span class="op">=</span> np.zeros(T)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(T):</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        a <span class="op">=</span> t <span class="cf">if</span> t <span class="op">&lt;</span> K <span class="cf">else</span> np.argmax(s <span class="op">/</span> n <span class="op">+</span> np.sqrt(<span class="dv">2</span> <span class="op">*</span> np.log(t <span class="op">+</span> <span class="dv">1</span>) <span class="op">/</span> n))</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> <span class="bu">float</span>(rng.random() <span class="op">&lt;</span> means[a])<span class="op">;</span> n[a] <span class="op">+=</span> <span class="dv">1</span><span class="op">;</span> s[a] <span class="op">+=</span> r<span class="op">;</span> reg[t] <span class="op">=</span> <span class="bu">max</span>(means) <span class="op">-</span> means[a]</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> reg</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>means <span class="op">=</span> np.array([<span class="fl">0.1</span>, <span class="fl">0.3</span>, <span class="fl">0.5</span>, <span class="fl">0.8</span>, <span class="fl">0.6</span>])<span class="op">;</span> rng <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">6.5</span>, <span class="fl">3.3</span>))</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> f, col, lab <span class="kw">in</span> [(eps_greedy, <span class="st">"#9BB5D8"</span>, <span class="st">"ε-greedy"</span>), (ucb1_ref, <span class="st">"#5B8BC4"</span>, <span class="st">"UCB1"</span>), (thompson, <span class="st">"#1F3F6E"</span>, <span class="st">"Thompson"</span>)]:</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    ax.plot(np.mean([np.cumsum(f(means, <span class="dv">8000</span>, rng)) <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">8</span>)], <span class="dv">0</span>), color<span class="op">=</span>col, label<span class="op">=</span>lab)</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"pull t"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"cumulative regret"</span>)<span class="op">;</span> ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="06-online-rl_files/figure-html/cell-5-output-1.png" width="614" height="307" class="figure-img"></p>
+<figcaption>Cumulative regret on a five-armed Bernoulli bandit with means 0.1, 0.3, 0.5, 0.8 and 0.6, averaged over 8 runs, for ε-greedy with ε = 0.1 (light), UCB1 (medium) and Thompson sampling (dark). ε-greedy’s regret grows linearly because it never stops exploring. UCB1’s confidence bonus is conservative, so it pays more early on, but its regret flattens out roughly like log T and overtakes ε-greedy; Thompson sampling does best of all.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="sec-exploration-bonuses" class="level2" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="sec-exploration-bonuses"><span class="header-section-number">6.2</span> Exploration Bonuses</h2>
+<section id="sec-count-bonus" class="level3" data-number="6.2.1">
+<h3 data-number="6.2.1" class="anchored" data-anchor-id="sec-count-bonus"><span class="header-section-number">6.2.1</span> Counts in MDPs</h3>
+<p>The UCB idea carries over to MDPs almost directly. Add a bonus to the reward that’s large for rarely visited states (or state-action pairs) and shrinks as they get visited,</p>
+<p><span class="math display">\[
+r^+(s, a) = r(s, a) + \mathcal{B}\big(N(s)\big), \qquad \text{for example} \quad \mathcal{B}(N) = \frac{C}{\sqrt{N}},
+\]</span></p>
+<p>and run any RL algorithm on r<sup>+</sup>. The 1/√N form is the MBIE-EB bonus of Strehl and Littman (2008), and there are others with 1/N (BEB). It’s an easy addition to any method, with the drawback that C needs tuning. Since the bonus pays off <em>future</em> visits too, through the value function, the agent learns to seek out whole regions it hasn’t explored, not just individual new states, which is exactly what ε-greedy can’t do. ε-greedy explores by random dithering, and the probability of a random walk getting n steps deep into an unrewarding region falls exponentially with n.</p>
+<p>Here’s a classic example of the difference, a chain of 12 states. Moving left is free and the leftmost state pays a tiny reward, and moving right costs a little at each step, but the rightmost state pays a big reward. A random agent almost never makes it all the way right, so ε-greedy Q-learning settles for the tiny reward on the left, while the count bonus pulls the agent along the chain.</p>
+<div id="baa4965d" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>L_CH <span class="op">=</span> <span class="dv">12</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> chain_step(s, a):</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""a = 0 left, 1 right. Left end pays 0.05, right end pays 1, every right step costs 0.01."""</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> a <span class="op">==</span> <span class="dv">1</span>:</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>        s2 <span class="op">=</span> <span class="bu">min</span>(s <span class="op">+</span> <span class="dv">1</span>, L_CH <span class="op">-</span> <span class="dv">1</span>)<span class="op">;</span> r <span class="op">=</span> <span class="op">-</span><span class="fl">0.01</span> <span class="op">+</span> (<span class="fl">1.0</span> <span class="cf">if</span> s2 <span class="op">==</span> L_CH <span class="op">-</span> <span class="dv">1</span> <span class="cf">else</span> <span class="fl">0.0</span>)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>        s2 <span class="op">=</span> <span class="bu">max</span>(s <span class="op">-</span> <span class="dv">1</span>, <span class="dv">0</span>)<span class="op">;</span> r <span class="op">=</span> <span class="fl">0.05</span> <span class="cf">if</span> s2 <span class="op">==</span> <span class="dv">0</span> <span class="cf">else</span> <span class="fl">0.0</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> s2, r, s2 <span class="kw">in</span> (<span class="dv">0</span>, L_CH <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> chain_q(bonus_c, episodes<span class="op">=</span><span class="dv">300</span>, eps<span class="op">=</span><span class="fl">0.1</span>, alpha<span class="op">=</span><span class="fl">0.2</span>, gamma<span class="op">=</span><span class="fl">0.98</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)<span class="op">;</span> Q <span class="op">=</span> np.zeros((L_CH, <span class="dv">2</span>))<span class="op">;</span> Ncount <span class="op">=</span> np.zeros((L_CH, <span class="dv">2</span>))<span class="op">;</span> rets <span class="op">=</span> []</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(episodes):</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>        s, G <span class="op">=</span> <span class="dv">1</span>, <span class="fl">0.0</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">4</span> <span class="op">*</span> L_CH):</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>            a <span class="op">=</span> rng.integers(<span class="dv">2</span>) <span class="cf">if</span> rng.random() <span class="op">&lt;</span> eps <span class="cf">else</span> rng.choice(np.flatnonzero(Q[s] <span class="op">==</span> Q[s].<span class="bu">max</span>()))</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>            s2, r, done <span class="op">=</span> chain_step(s, a)<span class="op">;</span> G <span class="op">+=</span> r<span class="op">;</span> Ncount[s, a] <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>            rp <span class="op">=</span> r <span class="op">+</span> (bonus_c <span class="op">/</span> np.sqrt(Ncount[s, a]) <span class="cf">if</span> bonus_c <span class="cf">else</span> <span class="fl">0.0</span>)</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>            Q[s, a] <span class="op">+=</span> alpha <span class="op">*</span> (rp <span class="op">+</span> (<span class="dv">0</span> <span class="cf">if</span> done <span class="cf">else</span> gamma <span class="op">*</span> Q[s2].<span class="bu">max</span>()) <span class="op">-</span> Q[s, a])<span class="op">;</span> s <span class="op">=</span> s2</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> done: <span class="cf">break</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>        rets.append(G)</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(rets)</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">6.5</span>, <span class="fl">3.2</span>))</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>sm <span class="op">=</span> <span class="kw">lambda</span> x: np.convolve(x, np.ones(<span class="dv">10</span>) <span class="op">/</span> <span class="dv">10</span>, mode<span class="op">=</span><span class="st">"valid"</span>)</span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>ax.plot(sm(np.mean([chain_q(<span class="fl">0.0</span>, seed<span class="op">=</span>k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)], <span class="dv">0</span>)), color<span class="op">=</span><span class="st">"#9BB5D8"</span>, label<span class="op">=</span><span class="st">"ε-greedy"</span>)</span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>ax.plot(sm(np.mean([chain_q(<span class="fl">0.3</span>, seed<span class="op">=</span>k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)], <span class="dv">0</span>)), color<span class="op">=</span><span class="st">"#1F3F6E"</span>, label<span class="op">=</span><span class="st">"count bonus"</span>)</span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"episode"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"return"</span>)<span class="op">;</span> ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="06-online-rl_files/figure-html/cell-6-output-1.png" width="614" height="298" class="figure-img"></p>
+<figcaption>Q-learning on a 12-state chain where the far right pays 1 and the far left 0.05, with a small cost for every step to the right. Average return per episode (over 5 runs) for ε-greedy exploration (light), which never finds the big reward, and for a count-based bonus C/√N(s, a) added to the reward (dark), which explores the whole chain and then exploits.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="sec-pseudo-counts" class="level3" data-number="6.2.2">
+<h3 data-number="6.2.2" class="anchored" data-anchor-id="sec-pseudo-counts"><span class="header-section-number">6.2.2</span> Pseudo-counts and novelty</h3>
+<p>In a big problem, like a game played from pixels, counts are useless as they stand, since we basically never see exactly the same state twice. What we need is some notion of how <em>similar</em> a state is to the ones we’ve seen, and one way to get it is from a density model. Bellemare and colleagues (2016) showed how to turn any density model into <em>pseudo-counts</em>. Fit a density model p<sub>θ</sub>(s) to the states visited so far, and also compute p<sub>θ’</sub>(s), its density at s after updating it on one more visit to s. If the model were just counting, with N̂(s) visits out of n̂ in total, the two densities would be</p>
+<p><span class="math display">\[
+p_\theta(s) = \frac{\hat{N}(s)}{\hat{n}}, \qquad p_{\theta'}(s) = \frac{\hat{N}(s) + 1}{\hat{n} + 1},
+\]</span></p>
+<p>two equations in the two unknowns N̂(s) and n̂. Solving them, from the first n̂ = N̂/p, and substituting into the second,</p>
+<p><span class="math display">\[
+\begin{align}
+p_{\theta'}(s)\big(\hat{N}(s)/p_\theta(s) + 1\big) &amp;= \hat{N}(s) + 1 \notag\\
+\hat{N}(s)\Big(\frac{p_{\theta'}(s)}{p_\theta(s)} - 1\Big) &amp;= 1 - p_{\theta'}(s) \notag\\
+\hat{N}(s) &amp;= \frac{p_\theta(s)\big(1 - p_{\theta'}(s)\big)}{p_{\theta'}(s) - p_\theta(s)} . \tag{6.2}
+\end{align}
+\]</span></p>
+<p>For any density model that generalizes, this gives a count that’s high for states similar to many seen ones, which can then go into a bonus like C/√N̂. Notice the density model only needs to output densities, it doesn’t need to generate good samples, which is a different requirement from most generative models. An even simpler route skips densities entirely and uses <em>prediction error</em> as a sign of novelty. Random network distillation (RND, Burda and colleagues, 2018) fixes a randomly initialized network f<sup>⋆</sup>(s), trains a second network f̂<sub>θ</sub>(s) to match it on the visited states, and uses the error ‖f̂<sub>θ</sub>(s) − f<sup>⋆</sup>(s)‖² as the bonus. On states similar to ones seen before the predictor has learned to match, and on new ones it hasn’t, and RND was the first method to make real progress on Montezuma’s Revenge without demonstrations.</p>
+<div id="ex-6-2-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 6.2.1 (Pseudo-counts)</strong></span> Write <code>pseudo_count(p, p_new)</code>, which returns N̂ from (6.2). The check first confirms that for an empirical (counting) density model the pseudo-count equals the true count, and then uses a smoothed density model (a histogram that also spreads a bit of each visit into neighbouring bins) to show that the pseudo-count of a never-visited bin next to a busy one is above zero, which is the generalization we want.</p>
+</div>
+<div id="ca83605b" class="cell lc-exercise" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pseudo_count(p, p_new):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pseudo-count from the density before (p) and after (p_new) one more visit."""</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="78541330" class="cell lc-check" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    counts <span class="op">=</span> np.array([<span class="dv">5</span>, <span class="dv">0</span>, <span class="dv">12</span>, <span class="dv">1</span>, <span class="dv">7</span>], <span class="bu">float</span>)<span class="op">;</span> n <span class="op">=</span> counts.<span class="bu">sum</span>()</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    ok <span class="op">=</span> <span class="va">True</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> s <span class="kw">in</span> [<span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">4</span>]:</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> counts[s] <span class="op">/</span> n<span class="op">;</span> c2 <span class="op">=</span> counts.copy()<span class="op">;</span> c2[s] <span class="op">+=</span> <span class="dv">1</span><span class="op">;</span> p_new <span class="op">=</span> c2[s] <span class="op">/</span> (n <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> ok <span class="kw">and</span> <span class="bu">abs</span>(pseudo_count(p, p_new) <span class="op">-</span> counts[s]) <span class="op">&lt;</span> <span class="fl">1e-9</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> smooth_density(c):                     <span class="co"># each visit counts 1 in its bin and 0.25 in each neighbour</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>        k <span class="op">=</span> np.convolve(c, [<span class="fl">0.25</span>, <span class="fl">1.0</span>, <span class="fl">0.25</span>], mode<span class="op">=</span><span class="st">"same"</span>) <span class="op">+</span> <span class="fl">0.01</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> k <span class="op">/</span> k.<span class="bu">sum</span>()</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    visits <span class="op">=</span> np.array([<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">30</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>], <span class="bu">float</span>)</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    nb <span class="op">=</span> <span class="dv">3</span>                                     <span class="co"># never visited, but next to the busy bin 2</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    far <span class="op">=</span> <span class="dv">6</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> pc(s):</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>        c2 <span class="op">=</span> visits.copy()<span class="op">;</span> c2[s] <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> pseudo_count(smooth_density(visits)[s], smooth_density(c2)[s])</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"pseudo-count next to the busy bin </span><span class="sc">{</span>pc(nb)<span class="sc">:.2f}</span><span class="ss">, far away </span><span class="sc">{</span>pc(far)<span class="sc">:.2f}</span><span class="ss">, in the busy bin </span><span class="sc">{</span>pc(<span class="dv">2</span>)<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ok <span class="kw">and</span> pc(nb) <span class="op">&gt;</span> <span class="dv">3</span> <span class="op">*</span> pc(far) <span class="kw">and</span> pc(<span class="dv">2</span>) <span class="op">&gt;</span> pc(nb)</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 6.2.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 6.2.1: not attempted yet</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="sec-model-based" class="level2" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="sec-model-based"><span class="header-section-number">6.3</span> Model-Based RL</h2>
+<section id="sec-learning-dynamics" class="level3" data-number="6.3.1">
+<h3 data-number="6.3.1" class="anchored" data-anchor-id="sec-learning-dynamics"><span class="header-section-number">6.3.1</span> Learning the dynamics</h3>
+<p>All the methods so far are <em>model-free</em>, they never learn how the environment works. <em>Model-based</em> RL learns the dynamics, f(s, a) ≈ s’, from the agent’s experience, which is a plain supervised learning problem, and then uses the model to decide what to do. The appeal is sample efficiency, since every transition is a training example for the model whatever policy produced it, and a model can be reused for different rewards. The simplest version goes</p>
+<ol type="1">
+<li>run some base policy (random, say) to collect transitions D = {(s, a, s’)},</li>
+<li>fit the model by minimizing Σ‖f(s<sub>i</sub>, a<sub>i</sub>) − s’<sub>i</sub>‖²,</li>
+<li>plan through the model to choose actions.</li>
+</ol>
+<p>This naive version fails for the same reason behavioral cloning failed in <a href="01-reinforcement-learning.html#sec-compounding-errors" class="quarto-xref"><span>Section 1.1.2</span></a>. The model is accurate on the states the base policy visited, but the plan takes the agent somewhere new, where the model is wrong, and the planner happily exploits those errors (it’s optimizing against the model, so it finds exactly the places where the model is too optimistic). The fixes look familiar. Collect new data with the planned actions and refit (the DAgger idea again), and don’t commit to a whole plan, instead execute only its first action, observe the actual next state, and <em>replan</em>, which is called <em>model predictive control</em> (MPC). Replanning corrects for model errors constantly, so even a pretty bad model can give good control. Models also need some notion of their own uncertainty, so the planner can avoid regions where the model is guessing, and the usual practical answer is an <em>ensemble</em> of models trained on different bootstrap samples of the data, whose disagreement indicates uncertainty.</p>
+</section>
+<section id="sec-cem" class="level3" data-number="6.3.2">
+<h3 data-number="6.3.2" class="anchored" data-anchor-id="sec-cem"><span class="header-section-number">6.3.2</span> Planning by sampling</h3>
+<p>How do we plan through a learned model? With continuous actions, the simplest method is <em>random shooting</em>: sample many random action sequences a<sub>1:H</sub>, roll each one through the model for H steps, add up the predicted rewards, and pick the best. It’s dumb but easy to parallelize and surprisingly OK for short horizons. The <em>cross-entropy method</em> (CEM) does much better with a little iteration: sample action sequences from a Gaussian, keep the best few (the <em>elites</em>), refit the Gaussian’s mean and variance to the elites, and repeat, so the sampling distribution homes in on good plans. Other options include gradient-based trajectory optimization (backpropagating through the model into the actions, which works for smooth models and short horizons) and, for discrete actions, Monte Carlo tree search, the planner behind AlphaGo and MuZero.</p>
+<div id="ex-6-3-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 6.3.1 (The cross-entropy method)</strong></span> Write <code>cem_plan(cost_fn, H, rng, pop=200, n_elite=20, iters=6, init_std=1.0)</code>, which plans a sequence of H scalar actions. Start from mean 0 and standard deviation <code>init_std</code> for every step, and in each iteration sample <code>pop</code> sequences (an array of shape (pop, H)), evaluate them with <code>cost_fn</code> (which takes such an array and returns <code>pop</code> costs), refit the mean and standard deviation to the <code>n_elite</code> cheapest, and at the end return the mean. The check uses a point mass that should be moved from 0 to 1 and stopped there.</p>
+</div>
+<div id="eadb242c" class="cell lc-exercise" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cem_plan(cost_fn, H, rng, pop<span class="op">=</span><span class="dv">200</span>, n_elite<span class="op">=</span><span class="dv">20</span>, iters<span class="op">=</span><span class="dv">6</span>, init_std<span class="op">=</span><span class="fl">1.0</span>):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Cross-entropy method over action sequences. Returns the final mean, shape (H,)."""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="f8baf4fe" class="cell lc-setup" data-execution_count="9">
+<details class="code-fold">
+<summary>Setup: a point mass and its cost</summary>
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># [Setup] A 1D point mass, x'' = u, simulated with step 0.1. Cost: distance from 1 and speed, plus effort.</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>DT <span class="op">=</span> <span class="fl">0.1</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> point_rollout(x0, U, A<span class="op">=</span><span class="va">None</span>, B<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Roll out action sequences U (pop, H) from state x0 = (x, v). By default use the true dynamics; a learned</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="co">    linear model s' = A s + B u can be passed instead. Returns positions and velocities (pop, H)."""</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.array([[<span class="dv">1</span>, DT], [<span class="dv">0</span>, <span class="dv">1</span>]]) <span class="cf">if</span> A <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> A<span class="op">;</span> B <span class="op">=</span> np.array([<span class="fl">0.5</span> <span class="op">*</span> DT <span class="op">**</span> <span class="dv">2</span>, DT]) <span class="cf">if</span> B <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> B</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.tile(np.asarray(x0, <span class="bu">float</span>), (<span class="bu">len</span>(U), <span class="dv">1</span>))<span class="op">;</span> xs, vs <span class="op">=</span> [], []</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(U.shape[<span class="dv">1</span>]):</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> s <span class="op">@</span> A.T <span class="op">+</span> U[:, t:t <span class="op">+</span> <span class="dv">1</span>] <span class="op">*</span> B[<span class="va">None</span>, :]</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>        xs.append(s[:, <span class="dv">0</span>])<span class="op">;</span> vs.append(s[:, <span class="dv">1</span>])</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(xs).T, np.array(vs).T</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> point_cost(x0, A<span class="op">=</span><span class="va">None</span>, B<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> cost(U):</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>        xs, vs <span class="op">=</span> point_rollout(x0, U, A, B)</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.<span class="bu">sum</span>((xs <span class="op">-</span> <span class="dv">1</span>) <span class="op">**</span> <span class="dv">2</span>, <span class="dv">1</span>) <span class="op">+</span> <span class="fl">0.1</span> <span class="op">*</span> np.<span class="bu">sum</span>(vs[:, <span class="op">-</span><span class="dv">5</span>:] <span class="op">**</span> <span class="dv">2</span>, <span class="dv">1</span>) <span class="op">+</span> <span class="fl">0.01</span> <span class="op">*</span> np.<span class="bu">sum</span>(U <span class="op">**</span> <span class="dv">2</span>, <span class="dv">1</span>)</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> cost</span></code></pre></div>
+</details>
+</div>
+<div id="adeb27cc" class="cell lc-check" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    cost <span class="op">=</span> point_cost((<span class="fl">0.0</span>, <span class="fl">0.0</span>))</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    U <span class="op">=</span> np.asarray(cem_plan(cost, <span class="dv">30</span>, rng), <span class="bu">float</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    xs, vs <span class="op">=</span> point_rollout((<span class="fl">0.0</span>, <span class="fl">0.0</span>), U[<span class="va">None</span>])</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    shoot <span class="op">=</span> cost(rng.normal(<span class="dv">0</span>, <span class="dv">1</span>, (<span class="dv">1200</span>, <span class="dv">30</span>))).<span class="bu">min</span>()               <span class="co"># random shooting with the same budget</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"CEM cost </span><span class="sc">{</span>cost(U[<span class="va">None</span>])[<span class="dv">0</span>]<span class="sc">:.3f}</span><span class="ss"> vs random shooting </span><span class="sc">{</span>shoot<span class="sc">:.3f}</span><span class="ss">;  final position </span><span class="sc">{</span>xs[<span class="dv">0</span>, <span class="op">-</span><span class="dv">1</span>]<span class="sc">:.3f}</span><span class="ss">, final speed </span><span class="sc">{</span>vs[<span class="dv">0</span>, <span class="op">-</span><span class="dv">1</span>]<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> U.shape <span class="op">==</span> (<span class="dv">30</span>,) <span class="kw">and</span> cost(U[<span class="va">None</span>])[<span class="dv">0</span>] <span class="op">&lt;</span> <span class="fl">0.85</span> <span class="op">*</span> shoot <span class="kw">and</span> <span class="bu">abs</span>(xs[<span class="dv">0</span>, <span class="op">-</span><span class="dv">1</span>] <span class="op">-</span> <span class="dv">1</span>) <span class="op">&lt;</span> <span class="fl">0.1</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 6.3.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 6.3.1: not attempted yet</code></pre>
+</div>
+</div>
+<div id="15641042" class="cell" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cem_ref(cost_fn, H, rng, pop<span class="op">=</span><span class="dv">200</span>, n_elite<span class="op">=</span><span class="dv">20</span>, iters<span class="op">=</span><span class="dv">6</span>, init_std<span class="op">=</span><span class="fl">1.0</span>, mean<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    mu <span class="op">=</span> np.zeros(H) <span class="cf">if</span> mean <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> mean.copy()<span class="op">;</span> sd <span class="op">=</span> np.full(H, init_std)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>        U <span class="op">=</span> mu <span class="op">+</span> sd <span class="op">*</span> rng.normal(size<span class="op">=</span>(pop, H))<span class="op">;</span> el <span class="op">=</span> U[np.argsort(cost_fn(U))[:n_elite]]</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>        mu, sd <span class="op">=</span> el.mean(<span class="dv">0</span>), el.std(<span class="dv">0</span>) <span class="op">+</span> <span class="fl">1e-3</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> mu</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>Strue, Utr <span class="op">=</span> rng.normal(<span class="dv">0</span>, <span class="dv">1</span>, (<span class="dv">200</span>, <span class="dv">2</span>)), rng.normal(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">200</span>)          <span class="co"># random transitions</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>Snext <span class="op">=</span> Strue <span class="op">@</span> np.array([[<span class="dv">1</span>, DT], [<span class="dv">0</span>, <span class="dv">1</span>]]).T <span class="op">+</span> Utr[:, <span class="va">None</span>] <span class="op">*</span> np.array([<span class="fl">0.5</span> <span class="op">*</span> DT <span class="op">**</span> <span class="dv">2</span>, DT]) <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.002</span>, (<span class="dv">200</span>, <span class="dv">2</span>))</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>W <span class="op">=</span> np.linalg.lstsq(np.c_[Strue, Utr], Snext, rcond<span class="op">=</span><span class="va">None</span>)[<span class="dv">0</span>]            <span class="co"># s' = [s, u] W</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>A_hat, B_hat <span class="op">=</span> W[:<span class="dv">2</span>].T, W[<span class="dv">2</span>]</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> np.array([<span class="fl">0.0</span>, <span class="fl">0.0</span>])<span class="op">;</span> traj, acts, plan <span class="op">=</span> [<span class="fl">0.0</span>], [], <span class="va">None</span></span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">50</span>):</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>    plan <span class="op">=</span> cem_ref(point_cost(s, A_hat, B_hat), <span class="dv">20</span>, rng, mean<span class="op">=</span><span class="va">None</span> <span class="cf">if</span> plan <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> np.r_[plan[<span class="dv">1</span>:], <span class="fl">0.0</span>])</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> plan[<span class="dv">0</span>]<span class="op">;</span> acts.append(u)</span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.array([[<span class="dv">1</span>, DT], [<span class="dv">0</span>, <span class="dv">1</span>]]) <span class="op">@</span> s <span class="op">+</span> u <span class="op">*</span> np.array([<span class="fl">0.5</span> <span class="op">*</span> DT <span class="op">**</span> <span class="dv">2</span>, DT])<span class="op">;</span> traj.append(s[<span class="dv">0</span>])</span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">6.5</span>, <span class="dv">3</span>))<span class="op">;</span> ax2 <span class="op">=</span> ax.twinx()</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>ax.plot(np.arange(<span class="dv">51</span>) <span class="op">*</span> DT, traj, color<span class="op">=</span><span class="st">"#3B6FB6"</span>)<span class="op">;</span> ax.axhline(<span class="dv">1</span>, color<span class="op">=</span><span class="st">"k"</span>, ls<span class="op">=</span><span class="st">"--"</span>, lw<span class="op">=</span><span class="fl">0.8</span>)</span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>ax2.step(np.arange(<span class="dv">50</span>) <span class="op">*</span> DT, acts, color<span class="op">=</span><span class="st">"#E07A3F"</span>, where<span class="op">=</span><span class="st">"post"</span>, lw<span class="op">=</span><span class="fl">0.8</span>)</span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"time"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"position"</span>)<span class="op">;</span> ax2.set_ylabel(<span class="st">"action"</span>)</span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"learned A:</span><span class="ch">\n</span><span class="st">"</span>, np.<span class="bu">round</span>(A_hat, <span class="dv">4</span>), <span class="st">"</span><span class="ch">\n</span><span class="st">learned B:"</span>, np.<span class="bu">round</span>(B_hat, <span class="dv">4</span>))</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="06-online-rl_files/figure-html/cell-12-output-1.png" width="614" height="278" class="figure-img"></p>
+<figcaption>Model predictive control of the point mass with a linear model fitted by least squares to 200 random transitions. At every step CEM plans 20 steps ahead through the learned model, the first action is executed on the true system, and the plan is redone. The position (blue) moves to the target at 1 (dashed) and stays there; the actions taken are in orange.</figcaption>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>learned A:
+ [[1.0000e+00 1.0000e-01]
+ [2.0000e-04 1.0003e+00]] 
+learned B: [0.0052 0.1001]</code></pre>
+</div>
+</div>
+</section>
+<section id="sec-dyna" class="level3" data-number="6.3.3">
+<h3 data-number="6.3.3" class="anchored" data-anchor-id="sec-dyna"><span class="header-section-number">6.3.3</span> Models as data generators</h3>
+<p>Because planning at every step takes a lot of computation, and doesn’t leave us with a policy we can run cheaply later, the other way to use a model is to generate <em>simulated experience</em> for a model-free learner. Sutton’s <em>Dyna</em> (1990) interleaves the two: after every real transition, update the Q-function on it, add it to the model, and then do n more Q-learning updates on transitions <em>imagined</em> by the model, starting from previously visited states. Modern versions like MBPO (Janner and colleagues, 2019) do the same with neural network models and SAC, with one important twist, which is to only roll the model out for a few steps from real states, since short rollouts don’t give model errors time to compound, while still multiplying the amount of data the learner sees.</p>
+<div id="1ce5012b" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>H_M, W_M <span class="op">=</span> <span class="dv">6</span>, <span class="dv">9</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>walls_m <span class="op">=</span> {(<span class="dv">1</span>, <span class="dv">2</span>), (<span class="dv">2</span>, <span class="dv">2</span>), (<span class="dv">3</span>, <span class="dv">2</span>), (<span class="dv">4</span>, <span class="dv">5</span>), (<span class="dv">0</span>, <span class="dv">7</span>), (<span class="dv">1</span>, <span class="dv">7</span>), (<span class="dv">2</span>, <span class="dv">7</span>)}</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>start_m, goal_m <span class="op">=</span> (<span class="dv">2</span>, <span class="dv">0</span>), (<span class="dv">0</span>, <span class="dv">8</span>)</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> maze_step(s, a):</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    r, c <span class="op">=</span> s<span class="op">;</span> dr, dc <span class="op">=</span> [(<span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>), (<span class="dv">0</span>, <span class="dv">1</span>), (<span class="dv">1</span>, <span class="dv">0</span>), (<span class="dv">0</span>, <span class="op">-</span><span class="dv">1</span>)][a]</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    nr, nc <span class="op">=</span> r <span class="op">+</span> dr, c <span class="op">+</span> dc</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> (<span class="dv">0</span> <span class="op">&lt;=</span> nr <span class="op">&lt;</span> H_M <span class="kw">and</span> <span class="dv">0</span> <span class="op">&lt;=</span> nc <span class="op">&lt;</span> W_M) <span class="kw">or</span> (nr, nc) <span class="kw">in</span> walls_m:</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>        nr, nc <span class="op">=</span> r, c</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (nr, nc), <span class="bu">float</span>((nr, nc) <span class="op">==</span> goal_m), (nr, nc) <span class="op">==</span> goal_m</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> dyna_q(n_plan, episodes<span class="op">=</span><span class="dv">40</span>, alpha<span class="op">=</span><span class="fl">0.5</span>, gamma<span class="op">=</span><span class="fl">0.95</span>, eps<span class="op">=</span><span class="fl">0.1</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)<span class="op">;</span> Q <span class="op">=</span> np.zeros((H_M, W_M, <span class="dv">4</span>))<span class="op">;</span> model <span class="op">=</span> {}<span class="op">;</span> steps <span class="op">=</span> []</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(episodes):</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>        s, k <span class="op">=</span> start_m, <span class="dv">0</span></span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> <span class="va">True</span>:</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>            a <span class="op">=</span> rng.integers(<span class="dv">4</span>) <span class="cf">if</span> rng.random() <span class="op">&lt;</span> eps <span class="cf">else</span> rng.choice(np.flatnonzero(Q[s] <span class="op">==</span> Q[s].<span class="bu">max</span>()))</span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>            s2, r, done <span class="op">=</span> maze_step(s, a)<span class="op">;</span> k <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>            Q[s][a] <span class="op">+=</span> alpha <span class="op">*</span> (r <span class="op">+</span> (<span class="dv">0</span> <span class="cf">if</span> done <span class="cf">else</span> gamma <span class="op">*</span> Q[s2].<span class="bu">max</span>()) <span class="op">-</span> Q[s][a])</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>            model[(s, a)] <span class="op">=</span> (s2, r, done)</span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a>            keys <span class="op">=</span> <span class="bu">list</span>(model)</span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(n_plan):                              <span class="co"># imagined updates from the learned model</span></span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>                ps, pa <span class="op">=</span> keys[rng.integers(<span class="bu">len</span>(keys))]<span class="op">;</span> ps2, pr, pd <span class="op">=</span> model[(ps, pa)]</span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a>                Q[ps][pa] <span class="op">+=</span> alpha <span class="op">*</span> (pr <span class="op">+</span> (<span class="dv">0</span> <span class="cf">if</span> pd <span class="cf">else</span> gamma <span class="op">*</span> Q[ps2].<span class="bu">max</span>()) <span class="op">-</span> Q[ps][pa])</span>
+<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>            s <span class="op">=</span> s2</span>
+<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> done <span class="kw">or</span> k <span class="op">&gt;</span> <span class="dv">2000</span>:</span>
+<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a>                <span class="cf">break</span></span>
+<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a>        steps.append(k)</span>
+<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(steps)</span>
+<span id="cb16-29"><a href="#cb16-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-30"><a href="#cb16-30" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">6.5</span>, <span class="fl">3.2</span>))</span>
+<span id="cb16-31"><a href="#cb16-31" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n, col <span class="kw">in</span> [(<span class="dv">0</span>, <span class="st">"#9BB5D8"</span>), (<span class="dv">5</span>, <span class="st">"#5B8BC4"</span>), (<span class="dv">50</span>, <span class="st">"#1F3F6E"</span>)]:</span>
+<span id="cb16-32"><a href="#cb16-32" aria-hidden="true" tabindex="-1"></a>    ax.plot(np.mean([dyna_q(n, seed<span class="op">=</span>k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">6</span>)], <span class="dv">0</span>), color<span class="op">=</span>col, label<span class="op">=</span><span class="ss">f"</span><span class="sc">{</span>n<span class="sc">}</span><span class="ss"> planning steps"</span>)</span>
+<span id="cb16-33"><a href="#cb16-33" aria-hidden="true" tabindex="-1"></a>ax.set_yscale(<span class="st">"log"</span>)<span class="op">;</span> ax.set_xlabel(<span class="st">"episode"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"steps to the goal"</span>)<span class="op">;</span> ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb16-34"><a href="#cb16-34" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="06-online-rl_files/figure-html/cell-13-output-1.png" width="614" height="298" class="figure-img"></p>
+<figcaption>Dyna-Q on a 6 × 9 maze with a deterministic learned model (a table of observed transitions), for 0 (plain Q-learning, light), 5 and 50 (dark) planning updates per real step, averaged over 6 runs. The number of steps each episode takes to reach the goal drops far faster with planning, since every real transition gets reused many times.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="sec-prior-data" class="level2" data-number="6.4">
+<h2 data-number="6.4" class="anchored" data-anchor-id="sec-prior-data"><span class="header-section-number">6.4</span> Using Prior Data Online</h2>
+<p>We closed the last chapter with the offline-to-online problem, and it’s worth coming back to it with the online tools in hand. Suppose we have a dataset of prior experience, maybe demonstrations or logs of some other policy, and we’re about to run online RL. The simplest way to use the data is the one RLPD made popular, which is to put it in the replay buffer. Every training batch is drawn half from the offline data and half from the agent’s own online experience (<em>symmetric sampling</em>), so the offline data is never drowned out by the growing online buffer, and an off-policy method like Q-learning or SAC can learn from both at once. There’s no offline pre-training phase at all, so there’s no pessimism to unlearn. The prior data shows the agent where the rewards are, and its own exploration fills in the rest, and on hard exploration problems that can be the difference between learning and not learning.</p>
+<p>Here’s the effect on the chain from <a href="#sec-count-bonus" class="quarto-xref"><span>Section 6.2.1</span></a>, with plain ε-greedy Q-learning (no bonus), which on its own never discovers the reward on the right. A small dataset of a few episodes that walked right is mixed into every update.</p>
+<div id="ex-6-4-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 6.4.1 (Symmetric sampling)</strong></span> Write <code>mixed_batch(offline, online, batch_size, rng)</code>, where <code>offline</code> and <code>online</code> are lists of transitions, returning a list of <code>batch_size</code> transitions with half drawn uniformly (with replacement) from each list, or all from the offline list while the online list is still empty. The check counts where the transitions came from.</p>
+</div>
+<div id="4d500262" class="cell lc-exercise" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mixed_batch(offline, online, batch_size, rng):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Half of the batch from the offline data and half from the online buffer (all offline if online is empty)."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="e4cb2e46" class="cell lc-check" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    off <span class="op">=</span> [(<span class="st">"off"</span>, i) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">10</span>)]<span class="op">;</span> on <span class="op">=</span> [(<span class="st">"on"</span>, i) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1000</span>)]</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    b <span class="op">=</span> mixed_batch(off, on, <span class="dv">64</span>, rng)<span class="op">;</span> b0 <span class="op">=</span> mixed_batch(off, [], <span class="dv">64</span>, rng)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    n_off <span class="op">=</span> <span class="bu">sum</span>(t[<span class="dv">0</span>] <span class="op">==</span> <span class="st">"off"</span> <span class="cf">for</span> t <span class="kw">in</span> b)</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"offline transitions in a batch of 64: </span><span class="sc">{</span>n_off<span class="sc">}</span><span class="ss">;  with an empty online buffer: </span><span class="sc">{</span><span class="bu">sum</span>(t[<span class="dv">0</span>] <span class="op">==</span> <span class="st">'off'</span> <span class="cf">for</span> t <span class="kw">in</span> b0)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">len</span>(b) <span class="op">==</span> <span class="dv">64</span> <span class="kw">and</span> n_off <span class="op">==</span> <span class="dv">32</span> <span class="kw">and</span> <span class="bu">len</span>(b0) <span class="op">==</span> <span class="dv">64</span> <span class="kw">and</span> <span class="bu">all</span>(t[<span class="dv">0</span>] <span class="op">==</span> <span class="st">"off"</span> <span class="cf">for</span> t <span class="kw">in</span> b0)</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 6.4.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 6.4.1: not attempted yet</code></pre>
+</div>
+</div>
+<div id="73dbd8b1" class="cell" data-execution_count="15">
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> chain_replay(prior, episodes<span class="op">=</span><span class="dv">150</span>, eps<span class="op">=</span><span class="fl">0.1</span>, alpha<span class="op">=</span><span class="fl">0.2</span>, gamma<span class="op">=</span><span class="fl">0.98</span>, batch<span class="op">=</span><span class="dv">16</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)<span class="op">;</span> Q <span class="op">=</span> np.zeros((L_CH, <span class="dv">2</span>))<span class="op">;</span> buf <span class="op">=</span> []<span class="op">;</span> rets <span class="op">=</span> []</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> sample():</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> prior:</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> [buf[i] <span class="cf">for</span> i <span class="kw">in</span> rng.integers(<span class="bu">len</span>(buf), size<span class="op">=</span>batch)]</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> buf:</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> [prior[i] <span class="cf">for</span> i <span class="kw">in</span> rng.integers(<span class="bu">len</span>(prior), size<span class="op">=</span>batch)]</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> ([prior[i] <span class="cf">for</span> i <span class="kw">in</span> rng.integers(<span class="bu">len</span>(prior), size<span class="op">=</span>batch <span class="op">//</span> <span class="dv">2</span>)] <span class="op">+</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>                [buf[i] <span class="cf">for</span> i <span class="kw">in</span> rng.integers(<span class="bu">len</span>(buf), size<span class="op">=</span>batch <span class="op">-</span> batch <span class="op">//</span> <span class="dv">2</span>)])</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(episodes):</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>        s, G <span class="op">=</span> <span class="dv">1</span>, <span class="fl">0.0</span></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">4</span> <span class="op">*</span> L_CH):</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>            a <span class="op">=</span> rng.integers(<span class="dv">2</span>) <span class="cf">if</span> rng.random() <span class="op">&lt;</span> eps <span class="cf">else</span> rng.choice(np.flatnonzero(Q[s] <span class="op">==</span> Q[s].<span class="bu">max</span>()))</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>            s2, r, done <span class="op">=</span> chain_step(s, a)<span class="op">;</span> G <span class="op">+=</span> r<span class="op">;</span> buf.append((s, a, r, s2, done))<span class="op">;</span> s <span class="op">=</span> s2</span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> (bs, ba, br, bs2, bd) <span class="kw">in</span> sample():</span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>                Q[bs, ba] <span class="op">+=</span> alpha <span class="op">*</span> (br <span class="op">+</span> (<span class="dv">0</span> <span class="cf">if</span> bd <span class="cf">else</span> gamma <span class="op">*</span> Q[bs2].<span class="bu">max</span>()) <span class="op">-</span> Q[bs, ba])</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> done: <span class="cf">break</span></span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a>        rets.append(G)</span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(rets)</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>prior <span class="op">=</span> []</span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> s <span class="op">!=</span> L_CH <span class="op">-</span> <span class="dv">1</span>:</span>
+<span id="cb20-25"><a href="#cb20-25" aria-hidden="true" tabindex="-1"></a>        s2, r, d <span class="op">=</span> chain_step(s, <span class="dv">1</span>)<span class="op">;</span> prior.append((s, <span class="dv">1</span>, r, s2, d))<span class="op">;</span> s <span class="op">=</span> s2</span>
+<span id="cb20-26"><a href="#cb20-26" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">6.5</span>, <span class="fl">3.2</span>))</span>
+<span id="cb20-27"><a href="#cb20-27" aria-hidden="true" tabindex="-1"></a>ax.plot(sm(np.mean([chain_replay([], seed<span class="op">=</span>k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)], <span class="dv">0</span>)), color<span class="op">=</span><span class="st">"#9BB5D8"</span>, label<span class="op">=</span><span class="st">"from scratch"</span>)</span>
+<span id="cb20-28"><a href="#cb20-28" aria-hidden="true" tabindex="-1"></a>ax.plot(sm(np.mean([chain_replay(prior, seed<span class="op">=</span>k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)], <span class="dv">0</span>)), color<span class="op">=</span><span class="st">"#1F3F6E"</span>, label<span class="op">=</span><span class="st">"with prior data"</span>)</span>
+<span id="cb20-29"><a href="#cb20-29" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"episode"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"return"</span>)<span class="op">;</span> ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb20-30"><a href="#cb20-30" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="06-online-rl_files/figure-html/cell-16-output-1.png" width="614" height="298" class="figure-img"></p>
+<figcaption>ε-greedy Q-learning with a small replay buffer on the 12-state chain, from scratch (light) and with three prior episodes that walked to the right end mixed into every batch by symmetric sampling (dark), averaged over 5 runs. Without the prior data the agent never finds the big reward; with it, it learns to go right almost immediately and then keeps improving from its own experience.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>That brings the book back to where it started. The first chapter began with imitation, learning from someone else’s data, and showed why that isn’t enough, and the last few chapters keep finding ways to combine data with optimization, whether it’s pre-training a language model and then fine-tuning it with RL, learning offline with pessimism, or seeding online learning with prior experience. The methods are different but the tension is always the same, between trusting the data we have and going out to find out what we don’t know, and most of the open problems in the field (exploration in really large problems, learning from many tasks at once, getting RL to work reliably on real robots) are some version of it.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./05-offline-rl.html" class="pagination-link" aria-label="Offline RL">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Offline RL</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./references.html" class="pagination-link" aria-label="References">
+        <span class="nav-page-text">References</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p><a href="../">← Reinforcement Learning</a> · <a href="../../../#notes">All notes</a></p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+<p>© 2026 Hieu Nguyen</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="site_libs/quarto-contrib/livecells-0.2.0/livecells.js"></script>
+</body></html>

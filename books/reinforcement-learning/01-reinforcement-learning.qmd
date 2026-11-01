@@ -1,0 +1,474 @@
+# Reinforcement Learning {#sec-reinforcement-learning}
+
+Most of machine learning is about copying, in one way or another. You hand a model inputs and the right outputs and it learns to reproduce the mapping, which works great as long as somebody can actually tell you what the right output is. Reinforcement learning is what you do when nobody can, or when the best anybody can do is say how good an outcome was after the fact (you won the game, the robot dropped the cup, the proof checked out), and the learner has to figure out for itself which of its many earlier decisions were responsible. This first chapter sets up the language for that problem. We'll start from the copying approach, imitation learning, partly because it's really useful and partly because seeing exactly where it breaks is the best motivation for everything after it, and then we'll define Markov decision processes, value functions and the basic dynamic programming algorithms that every method in the rest of the book is some approximation of.
+
+```{python}
+#| code-fold: true
+#| code-summary: "Setup: imports, the check helper and a small gridworld used throughout the chapter"
+#| classes: lc-autorun
+# [Setup] Run once. Imports, the helper used by every check cell, and a small gridworld.
+import numpy as np
+import matplotlib.pyplot as plt
+
+def check(name, test):
+    """Run test(), which returns True or False, and report the result without ever raising."""
+    try:
+        ok = test()
+    except NotImplementedError:
+        print(f"{name}: not attempted yet")
+        return
+    except Exception as err:
+        print(f"{name}: your code raised {type(err).__name__}: {err}")
+        return
+    print(f"{name}: " + ("passed" if ok else "not yet. Something is off, see the output above."))
+
+def make_gridworld(slip=0.1):
+    """A 5 x 5 gridworld. Actions 0..3 = up, right, down, left. Cell (0, 4) is a goal (+1), (2, 2) a pit (-1),
+    both absorbing; (1, 1) and (3, 2) are walls. Returns P[s, a, s'], R[s, a] and the layout."""
+    H = W = 5
+    walls = {(1, 1), (3, 2)}; goal, pit = (0, 4), (2, 2)
+    moves = [(-1, 0), (0, 1), (1, 0), (0, -1)]
+    S = H * W
+    P = np.zeros((S, 4, S)); R = np.zeros((S, 4))
+    for r in range(H):
+        for c in range(W):
+            s = r * W + c
+            if (r, c) in (goal, pit) or (r, c) in walls:
+                P[s, :, s] = 1.0
+                continue
+            for a in range(4):
+                for b, prob in [(a, 1 - slip), ((a + 1) % 4, slip / 2), ((a + 3) % 4, slip / 2)]:
+                    nr, nc = r + moves[b][0], c + moves[b][1]
+                    if not (0 <= nr < H and 0 <= nc < W) or (nr, nc) in walls:
+                        nr, nc = r, c
+                    P[s, a, nr * W + nc] += prob
+                    R[s, a] += prob * (1.0 if (nr, nc) == goal else -1.0 if (nr, nc) == pit else -0.02)
+    return P, R, dict(H=H, W=W, walls=walls, goal=goal, pit=pit)
+
+P_grid, R_grid, layout = make_gridworld()
+```
+
+## Imitation Learning {#sec-imitation}
+
+### Behavioral cloning {#sec-behavioral-cloning}
+
+Say we want a car to drive itself, and we have hours of video of a person driving, together with what they did with the steering wheel at each moment. The obvious thing to try is supervised learning. Treat each camera frame as an input o~t~, the steering command as a label a~t~, and train a network π~θ~(a~t~ | o~t~) that outputs a distribution over actions, by maximum likelihood,
+
+$$
+\theta^\star = \arg\max_\theta \sum_{i}\sum_{t} \log \pi_\theta\big(a_t^{(i)} \mid o_t^{(i)}\big),
+$$
+
+where i runs over demonstrations and t over time steps. This is called *behavioral cloning*, and it's older than you might think, since a network called ALVINN was steering a van this way in 1989. For discrete actions (key presses in a video game, or the next token of a language model, which will matter a lot in @sec-llm-rl) the network outputs logits of a categorical distribution, and for continuous actions it usually outputs the mean and variance of a Gaussian.
+
+So does it work? Sometimes yes and sometimes very much no, and the reason it sometimes doesn't is worth understanding properly, because it's the first appearance of the problem that runs through this whole book. Supervised learning comes with a guarantee that sounds boring but is really important, which is that test inputs are drawn from the same distribution as training inputs (the i.i.d. assumption). Behavioral cloning quietly breaks it. The training observations come from the states the *expert* visits, but once the learned policy is in control, the states it sees are the ones *it* visits, and as soon as it makes a small mistake it drifts somewhere the expert never went, where it has no idea what to do, so it makes a bigger mistake, and so on. This mismatch between the distribution we trained on, p~data~(o~t~), and the one we test on, $p_{\pi_\theta}(o_t)$, is called *distributional shift*.
+
+### How bad can it get? {#sec-compounding-errors}
+
+We can actually put a number on this. Let's simplify to the fully observed case, where the policy sees the state s~t~, and say the policy makes a "mistake" whenever it picks a different action from the expert π^⋆^, with cost c(s~t~, a~t~) = 1 for a mistake and 0 otherwise. Suppose supervised learning did its job well, in the sense that on states drawn from the training distribution the probability of a mistake is at most ε,
+
+$$
+\pi_\theta\big(a \ne \pi^\star(s) \mid s\big) \le \epsilon \quad \text{for } s \sim p_{\text{train}}(s).
+$$
+
+The question is how many mistakes we should expect over an episode of length T. Here's the argument (from Ross, Gordon and Bagnell's 2011 paper). Imagine the policy runs from the start, and as long as it hasn't made a mistake yet, it's on exactly the states the expert would visit. The probability of getting through t steps with no mistake is at least (1 − ε)^t^, so the state distribution at time t is a mixture,
+
+$$
+p_\theta(s_t) = (1-\epsilon)^t\, p_{\text{train}}(s_t) + \big(1 - (1-\epsilon)^t\big)\, p_{\text{mistake}}(s_t),
+$$
+
+where p~mistake~ is some distribution we know nothing about. The difference between p~θ~ and p~train~ is then bounded in total variation, using the fact that two probability distributions can't differ by more than 2 in total variation and the inequality (1 − ε)^t^ ≥ 1 − εt,
+
+$$
+\begin{align}
+\sum_{s_t}\big|p_\theta(s_t) - p_{\text{train}}(s_t)\big| &= \big(1 - (1-\epsilon)^t\big)\sum_{s_t}\big|p_{\text{mistake}}(s_t) - p_{\text{train}}(s_t)\big| \notag\\
+&\le 2\big(1 - (1-\epsilon)^t\big) \notag\\
+&\le 2\epsilon t . \tag{1.1}
+\end{align}
+$$
+
+Now the expected cost at time t under our policy is the expected cost under the training distribution, plus at most the size of the cost (which is 1) times the total variation, so summing over time,
+
+$$
+\begin{align}
+\sum_{t=1}^{T}\mathbb{E}_{p_\theta(s_t)}\big[c_t\big] &\le \sum_{t=1}^{T}\Big(\mathbb{E}_{p_{\text{train}}(s_t)}\big[c_t\big] + \sum_{s_t}\big|p_\theta(s_t) - p_{\text{train}}(s_t)\big|\Big) \notag\\
+&\le \sum_{t=1}^{T}\big(\epsilon + 2\epsilon t\big) \notag\\
+&= O(\epsilon T^2) . \tag{1.2}
+\end{align}
+$$
+
+That T² is the bad news. If mistakes were independent, like in supervised learning, we'd expect about εT of them, but because each mistake moves the policy somewhere it's less reliable, the errors compound and grow quadratically with the horizon. It's a worst-case bound, and in practice it's often pessimistic, since a lot of mistakes can be recovered from (a car that drifts a little can steer back). The catch is that the expert's data usually doesn't show how to recover, since the expert rarely drifts, so the cloned policy doesn't learn how. This leads to a slightly paradoxical piece of practical advice, which is that demonstrations that include some mistakes *and the corrections afterwards* are often more useful than perfect ones.
+
+### DAgger {#sec-dagger}
+
+If the problem is that we train on the expert's state distribution and test on ours, one fix is to make them the same, by collecting training data on the states *our* policy visits. That's the idea of DAgger (Dataset Aggregation, from the same paper), and the algorithm is really simple:
+
+1. Train π~θ~ on the human data D = {o~1~, a~1~, ..., o~N~, a~N~}.
+2. Run π~θ~ to get a new set of observations D~π~ = {o~1~, ..., o~M~}.
+3. Ask the expert to label each of them with the action they'd have taken.
+4. Aggregate, D ← D ∪ D~π~, and go back to step 1.
+
+Ross and colleagues showed that with this the number of mistakes grows only linearly in T, since eventually the training distribution covers the states the policy actually visits. The practical problem is step 3. Asking a person what they'd do in a situation they're not actually in (looking at a frame of video and saying how they'd steer) is unnatural and a lot of work, so DAgger is used most often when the "expert" is itself a program, like a planner with access to information the policy doesn't have.
+
+Let's see all of this on a toy problem. A car drives along a road and its lateral position is an integer x between −6 and 6, where |x| > 4 means it's off the road and the episode ends. Each step it can steer −1, 0 or +1, and a gust of wind pushes it one step left or right with probability 0.1 each. The expert steers back towards the centre, so its data only covers the middle of the road. Our learner is a table that, in states it has data for, copies the most common expert action but makes a mistake with probability ε (standing in for an imperfect network), and in states it has never seen, it just guesses.
+
+```{python}
+#| fig-cap: "Fraction of episodes that end off the road, as a function of the episode length T, for behavioral cloning (blue) and for DAgger after five rounds (orange). Behavioral cloning's failure rate climbs quickly with the horizon, because its first mistakes take it to states the expert's data never covered."
+rng = np.random.default_rng(0)
+STATES = np.arange(-6, 7)
+expert = lambda x: -int(np.sign(x))
+
+def step(x, a, rng):
+    u = rng.random()
+    wind = -1 if u < 0.1 else 1 if u < 0.2 else 0
+    return x + a + wind
+
+def rollout(policy, T, rng):
+    x, xs = 0, []
+    for _ in range(T):
+        xs.append(x)
+        x = step(x, policy(x, rng), rng)
+        if abs(x) > 4:
+            return xs, True
+    return xs, False
+
+def fit(dataset, eps=0.05):
+    """Tabular 'network': majority expert action where we have data, a random guess elsewhere, and an
+    imitation error of eps everywhere."""
+    table = {}
+    for x, a in dataset:
+        table.setdefault(x, []).append(a)
+    table = {x: max(set(v), key=v.count) for x, v in table.items()}
+    def policy(x, rng):
+        if x in table and rng.random() > eps:
+            return table[x]
+        return int(rng.integers(-1, 2))
+    return policy
+
+expert_data = []
+for _ in range(20):
+    xs, _ = rollout(lambda x, rng: expert(x), 50, rng)
+    expert_data += [(x, expert(x)) for x in xs]
+bc = fit(expert_data)
+
+def dagger_demo(rounds=5):
+    data = list(expert_data)
+    pol = fit(data)
+    for _ in range(rounds):
+        for _ in range(20):
+            xs, _ = rollout(pol, 50, rng)
+            data += [(x, expert(x)) for x in xs]
+        pol = fit(data)
+    return pol, data
+dag, dag_data = dagger_demo()
+
+Ts = [5, 10, 20, 40, 80, 160]
+crash = lambda pol, T: np.mean([rollout(pol, T, rng)[1] for _ in range(250)])
+fig, ax = plt.subplots(figsize=(6, 3.4))
+ax.plot(Ts, [crash(bc, T) for T in Ts], "o-", label="behavioral cloning")
+ax.plot(Ts, [crash(dag, T) for T in Ts], "s-", label="DAgger")
+ax.set_xscale("log"); ax.set_xlabel("horizon T"); ax.set_ylabel("fraction off the road"); ax.legend()
+fig.tight_layout(); plt.show()
+print("states in the expert data:", sorted(set(int(x) for x, _ in expert_data)))
+print("states in the DAgger data:", sorted(set(int(x) for x, _ in dag_data)))
+```
+
+The printout shows exactly what happened. The expert never went further than a step or two from the centre, so BC has no idea what to do at x = ±3 or ±4, whereas DAgger's own wandering collected expert labels out there.
+
+::: {#ex-1-1-1 .exercise}
+[**Exercise 1.1.1 (DAgger)**]{.theorem-title} Write `dagger(initial_data, rounds, episodes, T, rng)` using the helpers above (`fit`, `rollout` and `expert`): start from `fit(initial_data)`, and in each round run the current policy for `episodes` episodes of length `T`, label every visited state with the expert's action, add those pairs to the dataset and refit. Return the final policy and the aggregated dataset. The check compares the off-road rate with behavioral cloning at T = 100 and looks at which states your dataset covers.
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def dagger(initial_data, rounds, episodes, T, rng):
+    """DAgger on the road problem. Returns (policy, dataset)."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def test():
+    r = np.random.default_rng(1)
+    pol, data = dagger(expert_data, rounds=4, episodes=20, T=50, rng=r)
+    covered = set(int(x) for x, _ in data)
+    c_bc = np.mean([rollout(bc, 100, r)[1] for _ in range(500)])
+    c_dg = np.mean([rollout(pol, 100, r)[1] for _ in range(500)])
+    print(f"off-road rate at T = 100: BC {c_bc:.2f}, your DAgger {c_dg:.2f};  states covered: {sorted(covered)}")
+    labels_ok = all(a == expert(x) for x, a in data)
+    return labels_ok and {-3, 3} <= covered and c_dg < 0.6 * c_bc
+check("Exercise 1.1.1", test)
+```
+
+## Expressive Policies {#sec-expressive-policies}
+
+### When the expert has more than one answer {#sec-multimodal}
+
+There's a second, completely different reason behavioral cloning can fail, which has nothing to do with distributional shift. Imagine the car comes up to a tree in the middle of the road, and the expert sometimes swerves left and sometimes swerves right (both are fine). If our policy outputs a single Gaussian and we train it by maximum likelihood, or equivalently by squared error on the mean, the best single answer is the *average* of left and right, which drives straight into the tree. The expert's behavior is *multimodal*, and a unimodal policy can't represent it. The same thing happens with *non-Markovian* behavior, where the expert's action depends on things they saw a few seconds ago and not just on the current frame, which human demonstrators do all the time. The fix for that one is to give the policy a history of observations, usually with a sequence model like a transformer.
+
+For multimodality there are a few standard options. One is to *discretize* the actions, since a categorical distribution over bins can have as many modes as it likes. That works in one dimension, but the number of bins explodes in many dimensions, so the trick is to discretize one dimension at a time, *autoregressively*, predicting the first action dimension, then the second given the first, and so on, which is exactly how a language model generates text a token at a time. Another option is a more expressive continuous distribution, like a mixture of Gaussians, a variational autoencoder, a normalizing flow, or (the current favourite in robotics) a diffusion model or its close cousin *flow matching*. A related trick that helps a lot in practice is *action chunking*, predicting the next K actions at once and executing them open-loop, which makes the policy's behavior smoother and more consistent over time.
+
+### Flow matching {#sec-flow-matching}
+
+Flow matching turns sampling into solving an ordinary differential equation. We want samples from the distribution of expert actions given the observation, p(A | o) (where A can be a single action or a whole chunk), and we start from pure noise A~0~ ~ N(0, I). Define a path between a noise sample and a data sample by straight-line interpolation,
+
+$$
+A_\tau = \tau A + (1 - \tau) A_0, \qquad \tau \in [0, 1],
+$$
+
+so A~τ~ is noise at τ = 0 and data at τ = 1, and along this path the velocity is dA~τ~/dτ = A − A~0~. We train a network v~θ~(o, A~τ~, τ) to predict that velocity, by sampling a data point, a noise point and a random τ and regressing,
+
+$$
+\mathcal{L}_{\text{FM}}(\theta) = \mathbb{E}_{A, A_0, \tau}\Big[\big\|v_\theta(o, A_\tau, \tau) - (A - A_0)\big\|^2\Big].
+$$
+
+The squared loss means the network learns the *conditional average* of A − A~0~ over all the data and noise pairs whose paths pass through the point A~τ~ at time τ, and the remarkable fact (which is the content of the flow matching papers) is that integrating this averaged velocity field from τ = 0 to 1 carries the noise distribution exactly onto the data distribution. To sample, we start at A~0~ ~ N(0, I) and take n Euler steps,
+
+$$
+A_{\tau + 1/n} = A_\tau + \frac{1}{n}\, v_\theta(o, A_\tau, \tau).
+$$
+
+The important difference from the squared-error policy is where the averaging happens. The MSE policy averages the *actions*, which destroys the modes. Flow matching averages *velocities at a given point and time*, and a noise sample that starts out a bit to the left gets carried smoothly to the left mode, so the modes survive.
+
+For a toy version we can compute the averaged velocity exactly. Suppose the expert's action is −1 or +1 with equal probability (left or right around the tree) and the noise is a standard normal. Given A~τ~ = x and the data point A = a, the noise must have been A~0~ = (x − τa)/(1 − τ), so A − A~0~ = (a − x)/(1 − τ), and the probability that the data point was a, given x, is proportional to the Gaussian density of A~τ~ given A = a, which has mean τa and standard deviation 1 − τ. So
+
+$$
+v(x, \tau) = \sum_{a \in \{-1, 1\}} w_a(x, \tau)\,\frac{a - x}{1 - \tau}, \qquad w_a(x, \tau) \propto \exp\Big(-\frac{(x - \tau a)^2}{2(1-\tau)^2}\Big),
+$$
+
+with the weights normalized to sum to one. A trained network would approximate exactly this function.
+
+```{python}
+#| fig-cap: "Left: trajectories of the flow from Gaussian noise (τ = 0) to the two expert modes at −1 and +1 (τ = 1), following the exact averaged velocity field. Right: a histogram of 4000 flow samples (blue) against the single action chosen by a squared-error policy (orange line), which sits right between the modes, on the tree."
+def v_exact(x, tau, modes=(-1.0, 1.0)):
+    x = np.asarray(x, float)[..., None]; m = np.array(modes)
+    s = 1 - tau
+    logw = -(x - tau * m) ** 2 / (2 * s ** 2)
+    w = np.exp(logw - logw.max(-1, keepdims=True)); w /= w.sum(-1, keepdims=True)
+    return np.sum(w * (m - x) / s, axis=-1)
+
+rng = np.random.default_rng(0)
+n = 40; taus = np.linspace(0, 1, n + 1)
+paths = [rng.normal(size=30)]
+for k in range(n):
+    paths.append(paths[-1] + v_exact(paths[-1], min(taus[k], 0.999)) / n)
+paths = np.array(paths)
+x = rng.normal(size=4000)
+for k in range(n):
+    x = x + v_exact(x, min(taus[k], 0.999)) / n
+fig, ax = plt.subplots(1, 2, figsize=(9, 3.3))
+ax[0].plot(taus, paths, color="#3B6FB6", lw=0.7, alpha=0.7); ax[0].set_xlabel("τ"); ax[0].set_ylabel("action")
+ax[1].hist(x, bins=60, color="#3B6FB6"); ax[1].axvline(0.0, color="#E07A3F", lw=2)
+ax[1].set_xlabel("sampled action")
+fig.tight_layout(); plt.show()
+```
+
+::: {#ex-1-2-1 .exercise}
+[**Exercise 1.2.1 (Sampling by Euler integration)**]{.theorem-title} Write `euler_sample(v, a0, n_steps)`, which starts from the array of noise samples `a0` and takes `n_steps` Euler steps of size 1/n from τ = 0 to τ = 1, calling `v(x, tau)` with τ = k/n at step k. (To avoid dividing by zero, clip τ at 0.999 before calling `v`.) The check uses `v_exact` with three modes, −2, 0.5 and 3, and checks that the samples land near the modes, in roughly equal proportions.
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def euler_sample(v, a0, n_steps):
+    """Integrate da/dtau = v(a, tau) from tau = 0 to 1 with n_steps Euler steps."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def test():
+    modes = (-2.0, 0.5, 3.0)
+    a0 = np.random.default_rng(3).normal(size=6000)
+    a1 = np.asarray(euler_sample(lambda x, t: v_exact(x, t, modes), a0, 60), float)
+    nearest = np.argmin(np.abs(a1[:, None] - np.array(modes)[None]), axis=1)
+    dist = np.abs(a1 - np.array(modes)[nearest])
+    frac = np.bincount(nearest, minlength=3) / len(a1)
+    print("fraction of samples at each mode:", np.round(frac, 3), " median distance to its mode:", round(float(np.median(dist)), 4))
+    return a1.shape == a0.shape and np.median(dist) < 0.05 and np.all(np.abs(frac - 1 / 3) < 0.05)
+check("Exercise 1.2.1", test)
+```
+
+### Broad data, narrow data and goals {#sec-goal-conditioned}
+
+Two more practical ideas round off imitation learning. The first is about what data to use. "Bad but broad" data, lots of demonstrations of mediocre behavior in many situations, teaches a policy what the world looks like and how to get out of trouble, while "good but narrow" data, a small number of excellent demonstrations of exactly the task we want, teaches it what we actually want. The recipe that works best, for language models and increasingly for robots, is to pre-train on the broad data and then fine-tune on the narrow data, and the narrow data alone often fails precisely because of the compounding errors of @sec-compounding-errors (the robot does fine until its first mistake, and then has never seen anything like where it ended up).
+
+The second idea is *goal-conditioned* behavioral cloning. If the policy takes a goal g as an extra input, π~θ~(a | s, g), then any trajectory at all becomes a demonstration, just relabelled with whatever goal it happened to reach. Even a random policy's data is a perfect demonstration of how to reach the places it reached. That suggests a loop that goes beyond imitation, where we start with a random policy, collect data trying to reach random goals, relabel each trajectory with the goals it actually reached, train on that, and repeat. The same relabelling idea shows up again in off-policy reinforcement learning. But to really go beyond the data, to find behavior that's *better* than anything in it, we need a way to say what better means, and that's where rewards come in.
+
+## Markov Decision Processes {#sec-mdp}
+
+### States, actions and rewards {#sec-mdp-definition}
+
+The standard formal setup for reinforcement learning is the *Markov decision process*, or MDP. It has
+
+- a set of states 𝒮 and a set of actions 𝒜,
+- transition probabilities p(s~t+1~ | s~t~, a~t~), the dynamics of the world,
+- a reward function r(s~t~, a~t~), saying how good it is to take action a~t~ in state s~t~,
+- and usually a distribution p(s~1~) over starting states.
+
+The word *Markov* means the next state depends only on the current state and action, not on anything earlier, which is what makes the whole theory tractable. If the agent only sees a partial observation o~t~ of the state (a camera image instead of the positions of everything), the problem is a *partially observed* MDP, which is harder, and we'll mostly stick to the fully observed case. A *policy* π~θ~(a~t~ | s~t~) is a distribution over actions given the state, and running a policy in an MDP produces a *trajectory* τ = (s~1~, a~1~, ..., s~T~, a~T~) with probability
+
+$$
+p_\theta(\tau) = p(s_1)\prod_{t=1}^{T}\pi_\theta(a_t \mid s_t)\,p(s_{t+1} \mid s_t, a_t).
+$$
+
+The goal of reinforcement learning is to find the parameters that maximize the expected total reward,
+
+$$
+\theta^\star = \arg\max_\theta\; \mathbb{E}_{\tau\sim p_\theta(\tau)}\Big[\sum_{t=1}^{T} r(s_t, a_t)\Big].
+$$
+
+It's worth noticing that once the policy is fixed, the pair (s~t~, a~t~) itself evolves as a Markov chain, with transition probabilities p((s~t+1~, a~t+1~) | (s~t~, a~t~)) = p(s~t+1~ | s~t~, a~t~)π~θ~(a~t+1~ | s~t+1~). So the objective can be written as a sum over the marginals of that chain, $\sum_t \mathbb{E}_{(s_t, a_t)\sim p_\theta(s_t, a_t)}[r(s_t, a_t)]$, and in the infinite-horizon case, if the chain settles into a stationary distribution μ (the one with μ = 𝒯μ, an eigenvector of the transition operator with eigenvalue 1), the average reward per step tends to $\mathbb{E}_{(s, a)\sim\mu}[r(s, a)]$.
+
+Two remarks about this objective will matter later. First, it's an *expectation*, and expectations are smooth in θ even when the reward isn't. A reward of +1 for staying on the road and −1 for falling off is a step function of the car's position, but the *probability* of falling off changes smoothly with the policy's parameters, which is exactly why gradient-based methods like those in @sec-policy-gradients can work at all. Second, for long or infinite horizons we usually add a *discount factor* γ < 1 and maximize E[Σ~t~ γ^t^ r(s~t~, a~t~)]. One way to read it is that rewards sooner are worth more than rewards later, and another is that at every step there's a probability 1 − γ that the world ends, and either way it keeps the sums finite.
+
+### Value functions {#sec-value-functions}
+
+The expectation in the objective is over a whole trajectory, which is a lot to deal with at once. The trick that unlocks almost every algorithm is to break it up recursively. The *Q-function* of a policy π is the expected total reward from taking action a~t~ in state s~t~ and then following π,
+
+$$
+Q^\pi(s_t, a_t) = \sum_{t'=t}^{T}\mathbb{E}_{\pi}\big[\gamma^{t'-t}\,r(s_{t'}, a_{t'}) \mid s_t, a_t\big],
+$$
+
+and the *value function* is the same thing averaged over the policy's own first action, $V^\pi(s_t) = \mathbb{E}_{a_t\sim\pi(a_t|s_t)}[Q^\pi(s_t, a_t)]$. The objective is then just $\mathbb{E}_{s_1}[V^\pi(s_1)]$. Two simple but really useful observations follow. If we know Q^π^, we can improve the policy by picking, in each state, the action with the biggest Q^π^(s, a), since that's at least as good as what π does on average. And the difference A^π^(s, a) = Q^π^(s, a) − V^π^(s), the *advantage*, says how much better action a is than the policy's average, so increasing the probability of actions with positive advantage improves the policy, which is the core idea of the policy gradient methods in the next chapter.
+
+The value functions satisfy recursive equations, the *Bellman equations*, which come from splitting off the first step. The total reward from (s, a) is the immediate reward plus the discounted value of wherever we land,
+
+$$
+Q^\pi(s, a) = r(s, a) + \gamma\,\mathbb{E}_{s' \sim p(s'|s,a)}\big[V^\pi(s')\big], \qquad V^\pi(s) = \mathbb{E}_{a\sim\pi(a|s)}\big[Q^\pi(s, a)\big].
+$$
+
+For a finite MDP with S states we can write these as linear algebra. Let r^π^ be the vector of expected one-step rewards under π, r^π^(s) = Σ~a~ π(a|s) r(s, a), and P^π^ the S × S matrix of state transition probabilities under π, P^π^(s, s') = Σ~a~ π(a|s) p(s'|s, a). Then the Bellman equation for V^π^ reads V^π^ = r^π^ + γP^π^V^π^, which is a linear system with the solution
+
+$$
+V^\pi = (I - \gamma P^\pi)^{-1} r^\pi .
+$$
+
+The matrix I − γP^π^ is always invertible for γ < 1, since the eigenvalues of a stochastic matrix have magnitude at most 1, so those of γP^π^ have magnitude at most γ. So for small problems, evaluating a policy exactly takes a single call to a linear solver, and that's what we'll use as ground truth throughout the book.
+
+::: {#ex-1-3-1 .exercise}
+[**Exercise 1.3.1 (Exact policy evaluation)**]{.theorem-title} Write `policy_evaluation(P, R, pi, gamma)`, where `P` has shape (S, A, S), `R` has shape (S, A) and `pi` has shape (S, A) with rows that sum to one, returning V^π^ as an array of length S by solving the linear system above with `np.linalg.solve`. The check compares your answer with a Monte Carlo estimate on the gridworld for the uniformly random policy.
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def policy_evaluation(P, R, pi, gamma):
+    """V^pi from (I - gamma P^pi) V = r^pi."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def test():
+    S, A = R_grid.shape
+    pi = np.full((S, A), 0.25); gamma = 0.9
+    V = np.asarray(policy_evaluation(P_grid, R_grid, pi, gamma), float)
+    rng = np.random.default_rng(0); start = 4 * 5 + 0          # bottom-left corner
+    cum = np.cumsum(P_grid, axis=2)
+    n = 4000; s = np.full(n, start); G = np.zeros(n); disc = 1.0
+    for t in range(70):                                   # all episodes at once, 70 steps (0.9^70 is tiny)
+        a = rng.integers(4, size=n)
+        G += disc * R_grid[s, a]; disc *= gamma
+        s = np.minimum((cum[s, a] < rng.random((n, 1))).sum(1), S - 1)
+    rets = G
+    print(f"V(start) = {V[start]:.4f},  Monte Carlo {np.mean(rets):.4f} ± {np.std(rets) / np.sqrt(len(rets)):.4f}")
+    resid = np.abs(V - (np.sum(pi * R_grid, 1) + gamma * np.einsum("sa,sap,p->s", pi, P_grid, V))).max()
+    return V.shape == (S,) and resid < 1e-10 and abs(V[start] - np.mean(rets)) < 0.03
+check("Exercise 1.3.1", test)
+```
+
+## Dynamic Programming {#sec-dynamic-programming}
+
+### The anatomy of an RL algorithm {#sec-anatomy}
+
+Pretty much every reinforcement learning algorithm repeats the same three steps over and over.
+
+1. **Generate samples** by running the current policy in the environment.
+2. **Fit a model or estimate the return**, which can mean anything from just adding up the rewards along each trajectory, to fitting a Q-function, to learning a model of the dynamics.
+3. **Improve the policy** using what the previous step learned.
+
+The main families of algorithms differ in how they do the second and third steps. *Policy gradient* methods (@sec-policy-gradients) directly differentiate the objective with respect to the policy's parameters. *Value-based* methods (@sec-q-learning) estimate the Q-function of the *optimal* policy and act greedily with respect to it, with no separate policy at all. *Actor-critic* methods sit in between, estimating the value of the *current* policy and using it to improve the policy, and *model-based* methods (@sec-online-rl) learn p(s~t+1~ | s~t~, a~t~) and then plan through it or use it to train a policy.
+
+How expensive each step is depends a lot on the setting. Generating samples on a real robot happens in real time and is often the bottleneck, while in a fast simulator it can be ten thousand times faster than real time. That's the main reason the families differ in *sample efficiency*. *Off-policy* methods can improve the policy using data collected by older policies (or anyone else), while *on-policy* methods need fresh samples from the current policy after every change, even a tiny one. Roughly, from most to least sample efficient: model-based methods and off-policy Q-learning, then actor-critic, then on-policy policy gradients, then evolutionary and other gradient-free methods. But sample efficiency isn't the same as wall-clock time, and the more efficient methods also tend to be less stable. Policy gradient is honest gradient ascent on the real objective, while Q-learning is a fixed-point iteration that, with neural networks, isn't guaranteed to converge at all (we'll see an example in @sec-q-convergence), which is one reason no single family has won.
+
+### Policy iteration and value iteration {#sec-policy-value-iteration}
+
+When we know the MDP exactly and it's small, the three-step loop can be carried out exactly, and the result is the classical *dynamic programming* algorithms of Bellman and Howard. They're the idealized versions of everything else, so it's worth seeing them before we start approximating.
+
+*Policy iteration* alternates two steps. Evaluate the current policy exactly, V^π^ = (I − γP^π^)^−1^r^π^, compute Q^π^(s, a) = r(s, a) + γ Σ~s'~ p(s' | s, a) V^π^(s'), and then replace the policy by the greedy one, π'(s) = argmax~a~ Q^π^(s, a). Each step can only improve the policy (the *policy improvement theorem*), and since there are finitely many deterministic policies, it stops after finitely many steps at the optimal one.
+
+*Value iteration* skips the full evaluation. It just applies the *Bellman optimality backup* over and over,
+
+$$
+V_{k+1}(s) = \max_a \Big[r(s, a) + \gamma\sum_{s'}p(s' \mid s, a)\,V_k(s')\Big],
+$$
+
+which is policy iteration where each evaluation is only one step long. Writing the backup as an operator, V~k+1~ = 𝓑V~k~, the reason it converges is that 𝓑 is a *contraction* in the max norm, ‖𝓑V − 𝓑U‖~∞~ ≤ γ‖V − U‖~∞~ (we'll prove this in @sec-q-convergence), so the distance to the unique fixed point V^⋆^ = 𝓑V^⋆^ shrinks by a factor of γ every iteration. The optimal policy is then greedy with respect to V^⋆^. That geometric convergence, at rate γ, is something you can see directly in the figure after the exercise.
+
+::: {#ex-1-4-1 .exercise}
+[**Exercise 1.4.1 (Value iteration)**]{.theorem-title} Write `value_iteration(P, R, gamma, iters)`, starting from V = 0 and applying the Bellman optimality backup `iters` times, returning the final V, the greedy policy as an array of action indices, and the list of ‖V~k+1~ − V~k~‖~∞~ for each iteration. The check compares with policy iteration and confirms the geometric convergence.
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def value_iteration(P, R, gamma, iters):
+    """Returns (V, greedy actions, list of max-norm changes per iteration)."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def test():
+    gamma = 0.9
+    V, pol, deltas = value_iteration(P_grid, R_grid, gamma, 200)
+    V = np.asarray(V, float); deltas = np.asarray(deltas, float)
+    # policy iteration as a reference
+    S, A = R_grid.shape
+    pi_det = np.zeros(S, int)
+    for _ in range(50):
+        Ppi = P_grid[np.arange(S), pi_det]; rpi = R_grid[np.arange(S), pi_det]
+        Vpi = np.linalg.solve(np.eye(S) - gamma * Ppi, rpi)
+        Q = R_grid + gamma * P_grid @ Vpi
+        pi_det = Q.argmax(1)
+    ratio = max(deltas[k + 1] / deltas[k] for k in range(40) if deltas[k] > 1e-12)
+    print(f"largest difference from policy iteration {np.abs(V - Vpi).max():.2e};  largest ratio between successive changes {ratio:.4f} (gamma = {gamma})")
+    return np.abs(V - Vpi).max() < 1e-6 and len(deltas) == 200 and ratio <= gamma + 1e-9
+check("Exercise 1.4.1", test)
+```
+
+```{python}
+#| fig-cap: "Left: the optimal values of the gridworld with γ = 0.9 (brighter is better), with the optimal action in each cell as an arrow; the star is the goal, the cross is the pit and the two blank cells are walls. Notice the paths keep a respectful distance from the pit, because slipping is possible. Right: the change ‖V_{k+1} − V_k‖ per iteration of value iteration on a log scale (blue), which falls at least as fast as γ^k (dashed)."
+def vi_ref(P, R, gamma, iters):
+    V = np.zeros(R.shape[0]); ch = []
+    for _ in range(iters):
+        Vn = (R + gamma * P @ V).max(1); ch.append(np.abs(Vn - V).max()); V = Vn
+    return V, (R + gamma * P @ V).argmax(1), ch
+
+V, pol, ch = vi_ref(P_grid, R_grid, 0.9, 120)
+H, W = layout["H"], layout["W"]
+img = V.reshape(H, W).copy()
+for (r, c) in list(layout["walls"]) + [layout["goal"], layout["pit"]]:
+    img[r, c] = np.nan
+fig, ax = plt.subplots(1, 2, figsize=(9, 3.6))
+ax[0].imshow(img, cmap="viridis")
+arrows = {0: (0, -0.3), 1: (0.3, 0), 2: (0, 0.3), 3: (-0.3, 0)}
+for s in range(H * W):
+    r, c = divmod(s, W)
+    if (r, c) in layout["walls"] or (r, c) in (layout["goal"], layout["pit"]):
+        continue
+    dx, dy = arrows[pol[s]]
+    ax[0].arrow(c - dx / 2, r - dy / 2, dx, dy, head_width=0.15, color="white", length_includes_head=True)
+ax[0].plot(layout["goal"][1], layout["goal"][0], "*", ms=18, color="#E0A030")
+ax[0].plot(layout["pit"][1], layout["pit"][0], "X", ms=14, color="#C04040")
+ax[0].set_xticks([]); ax[0].set_yticks([])
+ax[1].semilogy(ch); ax[1].semilogy(ch[0] * 0.9 ** np.arange(len(ch)), 'k--', lw=0.8); ax[1].set_ylim(1e-17, 2); ax[1].set_xlabel("iteration k"); ax[1].set_ylabel("max change")
+fig.tight_layout(); plt.show()
+```
+
+Everything in the rest of the book can be read as an answer to the question of what to do when we can't do this. We usually don't know p(s' | s, a), so we can't compute the expectations, the state space is usually far too big to store a table (every possible camera image is a state), and we have to learn from samples that we collect ourselves, which raises the question of which samples to collect. The next chapter takes the most direct route, which is to forget about values for a moment and differentiate the objective itself.

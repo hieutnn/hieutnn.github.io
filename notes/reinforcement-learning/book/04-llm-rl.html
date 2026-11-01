@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.20">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>4&nbsp; LLM Reinforcement Learning – Reinforcement Learning</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./05-offline-rl.html" rel="next">
+<link href="./03-q-learning.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-da0f4d964b336c7357bd1e6e7fe8ee30.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-42a672b7a9700d1436569573ce3dcc0e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/quarto-contrib/livecells-0.2.0/livecells.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script>window.LIVECELLS_CONFIG = {"server": "http://127.0.0.1:8888", "kernelName": "python3", "pyodide": "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/", "packages": ["numpy", "matplotlib"]};</script>
+  <script defer="" src="mathjax/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-llm-rl.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">LLM Reinforcement Learning</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto"><div class="quarto-sidebar-header"><div class="sidebar-header-item">
+<p><a href="../">← Course page</a></p>
+</div></div>
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">Reinforcement Learning</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-reinforcement-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Reinforcement Learning</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-policy-gradients.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Policy Gradients</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-q-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Q Learning</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-llm-rl.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">LLM Reinforcement Learning</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-offline-rl.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Offline RL</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-online-rl.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Online RL</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active" data-toc-expanded="1">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#sec-lm-policies" id="toc-sec-lm-policies" class="nav-link active" data-scroll-target="#sec-lm-policies"><span class="header-section-number">4.1</span> Language Models As Policies</a>
+  <ul class="collapse">
+  <li><a href="#sec-text-mdp" id="toc-sec-text-mdp" class="nav-link" data-scroll-target="#sec-text-mdp"><span class="header-section-number">4.1.1</span> The MDP of text</a></li>
+  <li><a href="#sec-llm-pipeline" id="toc-sec-llm-pipeline" class="nav-link" data-scroll-target="#sec-llm-pipeline"><span class="header-section-number">4.1.2</span> Pre-training, fine-tuning and RL</a></li>
+  </ul></li>
+  <li><a href="#sec-rlhf" id="toc-sec-rlhf" class="nav-link" data-scroll-target="#sec-rlhf"><span class="header-section-number">4.2</span> Learning Rewards From Preferences</a>
+  <ul class="collapse">
+  <li><a href="#sec-reward-learning" id="toc-sec-reward-learning" class="nav-link" data-scroll-target="#sec-reward-learning"><span class="header-section-number">4.2.1</span> Where do rewards come from?</a></li>
+  <li><a href="#sec-bradley-terry" id="toc-sec-bradley-terry" class="nav-link" data-scroll-target="#sec-bradley-terry"><span class="header-section-number">4.2.2</span> The Bradley-Terry model</a></li>
+  <li><a href="#sec-kl-objective" id="toc-sec-kl-objective" class="nav-link" data-scroll-target="#sec-kl-objective"><span class="header-section-number">4.2.3</span> The KL-regularized objective</a></li>
+  <li><a href="#sec-dpo" id="toc-sec-dpo" class="nav-link" data-scroll-target="#sec-dpo"><span class="header-section-number">4.2.4</span> Direct preference optimization</a></li>
+  </ul></li>
+  <li><a href="#sec-llm-pg" id="toc-sec-llm-pg" class="nav-link" data-scroll-target="#sec-llm-pg"><span class="header-section-number">4.3</span> Policy Gradients For Language Models</a>
+  <ul class="collapse">
+  <li><a href="#sec-rlhf-ppo" id="toc-sec-rlhf-ppo" class="nav-link" data-scroll-target="#sec-rlhf-ppo"><span class="header-section-number">4.3.1</span> PPO with a learned reward</a></li>
+  <li><a href="#sec-grpo" id="toc-sec-grpo" class="nav-link" data-scroll-target="#sec-grpo"><span class="header-section-number">4.3.2</span> Group baselines and GRPO</a></li>
+  <li><a href="#sec-kl-estimators" id="toc-sec-kl-estimators" class="nav-link" data-scroll-target="#sec-kl-estimators"><span class="header-section-number">4.3.3</span> Estimating the KL divergence</a></li>
+  </ul></li>
+  <li><a href="#sec-rlvr" id="toc-sec-rlvr" class="nav-link" data-scroll-target="#sec-rlvr"><span class="header-section-number">4.4</span> Verifiable Rewards And Reasoning</a>
+  <ul class="collapse">
+  <li><a href="#sec-verifiers" id="toc-sec-verifiers" class="nav-link" data-scroll-target="#sec-verifiers"><span class="header-section-number">4.4.1</span> Rewards from verifiers</a></li>
+  <li><a href="#sec-overoptimization" id="toc-sec-overoptimization" class="nav-link" data-scroll-target="#sec-overoptimization"><span class="header-section-number">4.4.2</span> Reward hacking and overoptimization</a></li>
+  </ul></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span id="sec-llm-rl" class="quarto-section-identifier"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">LLM Reinforcement Learning</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>A large language model is, among other things, a policy. It reads a prompt, picks a token, reads the prompt plus that token, picks another, and so on, and if we have a way to score the finished text we have a reinforcement learning problem. That observation turned out to matter a lot. The step that takes a pre-trained model that merely continues text and turns it into a useful assistant is largely reinforcement learning from human preferences, and the more recent jump in models’ ability to reason through math and code problems came from reinforcement learning against automatic checkers. This chapter goes through how the pieces from the first three chapters get adapted to this setting, which, it turns out, is in some ways the simplest RL problem there is (the “dynamics” are just appending a token) and in other ways a really strange one (the action space is a vocabulary of a hundred thousand tokens, and the reward often comes from another neural network).</p>
+<div id="387d334e" class="cell lc-autorun" data-execution_count="1">
+<details class="code-fold">
+<summary>Setup: imports and the check helper</summary>
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># [Setup] Run once. Imports and the helper used by every check cell.</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> check(name, test):</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Run test(), which returns True or False, and report the result without ever raising."""</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> test()</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">NotImplementedError</span>:</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: not attempted yet"</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> err:</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: your code raised </span><span class="sc">{</span><span class="bu">type</span>(err)<span class="sc">.</span><span class="va">__name__</span><span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>err<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: "</span> <span class="op">+</span> (<span class="st">"passed"</span> <span class="cf">if</span> ok <span class="cf">else</span> <span class="st">"not yet. Something is off, see the output above."</span>))</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> log_softmax(z, axis<span class="op">=-</span><span class="dv">1</span>):</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> z <span class="op">-</span> z.<span class="bu">max</span>(axis, keepdims<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> z <span class="op">-</span> np.log(np.exp(z).<span class="bu">sum</span>(axis, keepdims<span class="op">=</span><span class="va">True</span>))</span></code></pre></div>
+</details>
+</div>
+<section id="sec-lm-policies" class="level2" data-number="4.1">
+<h2 data-number="4.1" class="anchored" data-anchor-id="sec-lm-policies"><span class="header-section-number">4.1</span> Language Models As Policies</h2>
+<section id="sec-text-mdp" class="level3" data-number="4.1.1">
+<h3 data-number="4.1.1" class="anchored" data-anchor-id="sec-text-mdp"><span class="header-section-number">4.1.1</span> The MDP of text</h3>
+<p>A language model defines a distribution over a sequence of tokens y = (y<sub>1</sub>, …, y<sub>T</sub>) given a prompt x by the chain rule,</p>
+<p><span class="math display">\[
+\pi_\theta(y \mid x) = \prod_{t=1}^{T}\pi_\theta(y_t \mid x, y_{&lt;t}), \qquad \log\pi_\theta(y \mid x) = \sum_{t=1}^{T}\log\pi_\theta(y_t \mid x, y_{&lt;t}),
+\]</span></p>
+<p>where each factor comes from a softmax over the vocabulary at the top of a transformer. Read as an MDP, the state at step t is the prompt plus everything generated so far, s<sub>t</sub> = (x, y<sub>&lt;t</sub>), the action is the next token, a<sub>t</sub> = y<sub>t</sub>, and the transition is completely deterministic, s<sub>t+1</sub> = (x, y<sub>≤t</sub>), with the episode ending at a special end-of-sequence token. The reward usually comes only at the end, from scoring the whole response. There are two ways to look at this that we’ll go back and forth between. In the <em>token-level</em> view it’s a multi-step problem with a sparse terminal reward, where per-token value functions and the GAE of <a href="02-policy-gradients.html#sec-gae" class="quarto-xref"><span>Section 2.3.2</span></a> make sense. In the <em>sequence-level</em> view the whole completion is a single action from an enormous discrete set, so it’s a one-step problem (a contextual bandit), and the policy gradient is just</p>
+<p><span class="math display">\[
+\nabla_\theta J(\theta) = \mathbb{E}_{x}\,\mathbb{E}_{y\sim\pi_\theta(\cdot|x)}\big[\nabla_\theta\log\pi_\theta(y \mid x)\, r(x, y)\big],
+\]</span></p>
+<p>where ∇<sub>θ</sub> log π<sub>θ</sub>(y | x) is the sum of the per-token gradients.</p>
+</section>
+<section id="sec-llm-pipeline" class="level3" data-number="4.1.2">
+<h3 data-number="4.1.2" class="anchored" data-anchor-id="sec-llm-pipeline"><span class="header-section-number">4.1.2</span> Pre-training, fine-tuning and RL</h3>
+<p>The usual pipeline has three stages, and the first two are things we’ve already seen. <em>Pre-training</em> fits the model to an enormous scrape of text by maximizing the log-likelihood of the next token, which is behavioral cloning (<a href="01-reinforcement-learning.html#sec-behavioral-cloning" class="quarto-xref"><span>Section 1.1.1</span></a>) with the internet as the expert. The result is a remarkable text-completion engine that knows a lot about the world, but it isn’t trying to be helpful, it’s trying to continue documents. <em>Supervised fine-tuning</em> (SFT, or instruction tuning) then does more behavioral cloning on a much smaller, carefully curated set of prompts and good responses, which teaches the model the format and style of a useful answer, which is the “good but narrow” post-training of <a href="01-reinforcement-learning.html#sec-goal-conditioned" class="quarto-xref"><span>Section 1.2.3</span></a>. This works well, but writing excellent demonstrations is expensive, especially for skilled tasks like code, and behavioral cloning can never do better than its demonstrations. The third stage, <em>RL fine-tuning</em>, optimizes the model against a reward instead, either a learned model of human preferences (RLHF) or an automatic verifier that checks whether an answer is correct.</p>
+<p>In code, almost everything starts with computing per-token log-probabilities of a sampled completion, and there are two classic sources of bugs. The logits at position t − 1 are the model’s prediction for the token at position t, so the targets have to be shifted by one, and the prompt and any padding at the end must be masked out so they don’t get gradient.</p>
+<div id="ex-4-1-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 4.1.1 (Completion log-probabilities)</strong></span> Write <code>completion_logprobs(logits, tokens, prompt_len, lengths)</code>. Here <code>logits</code> has shape (B, L, V), where logits[b, t] predicts token t + 1, <code>tokens</code> has shape (B, L), every sequence’s prompt occupies its first <code>prompt_len</code> positions, and <code>lengths[b]</code> is the total length of sequence b including the prompt (positions after that are padding). Return two arrays of shape (B, L − 1): the log-probability of tokens[b, t + 1] under logits[b, t], and a boolean mask that’s true exactly for the completion tokens (positions t + 1 ≥ <code>prompt_len</code> and t + 1 &lt; <code>lengths[b]</code>). The check compares with a slow double loop.</p>
+</div>
+<div id="eb458b25" class="cell lc-exercise" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> completion_logprobs(logits, tokens, prompt_len, lengths):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Per-token log-probs of tokens[:, 1:] under logits[:, :-1], and the completion mask. Both (B, L - 1)."""</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="268d1760" class="cell lc-check" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    B, L, V, P <span class="op">=</span> <span class="dv">3</span>, <span class="dv">9</span>, <span class="dv">7</span>, <span class="dv">3</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    logits <span class="op">=</span> rng.normal(size<span class="op">=</span>(B, L, V))<span class="op">;</span> tokens <span class="op">=</span> rng.integers(V, size<span class="op">=</span>(B, L))<span class="op">;</span> lengths <span class="op">=</span> np.array([<span class="dv">9</span>, <span class="dv">6</span>, <span class="dv">4</span>])</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    lp, mask <span class="op">=</span> completion_logprobs(logits, tokens, P, lengths)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    lp <span class="op">=</span> np.asarray(lp, <span class="bu">float</span>)<span class="op">;</span> mask <span class="op">=</span> np.asarray(mask, <span class="bu">bool</span>)</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> np.zeros((B, L <span class="op">-</span> <span class="dv">1</span>))<span class="op">;</span> refm <span class="op">=</span> np.zeros((B, L <span class="op">-</span> <span class="dv">1</span>), <span class="bu">bool</span>)</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> b <span class="kw">in</span> <span class="bu">range</span>(B):</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(L <span class="op">-</span> <span class="dv">1</span>):</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>            z <span class="op">=</span> logits[b, t]<span class="op">;</span> ref[b, t] <span class="op">=</span> z[tokens[b, t <span class="op">+</span> <span class="dv">1</span>]] <span class="op">-</span> np.log(np.exp(z).<span class="bu">sum</span>())</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>            refm[b, t] <span class="op">=</span> P <span class="op">&lt;=</span> t <span class="op">+</span> <span class="dv">1</span> <span class="op">&lt;</span> lengths[b]</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"completion tokens per sequence:"</span>, mask.<span class="bu">sum</span>(<span class="dv">1</span>), <span class="st">"  largest log-prob error:"</span>, np.<span class="bu">abs</span>(lp <span class="op">-</span> ref).<span class="bu">max</span>())</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> lp.shape <span class="op">==</span> (B, L <span class="op">-</span> <span class="dv">1</span>) <span class="kw">and</span> np.allclose(lp, ref) <span class="kw">and</span> np.array_equal(mask, refm)</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 4.1.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 4.1.1: not attempted yet</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="sec-rlhf" class="level2" data-number="4.2">
+<h2 data-number="4.2" class="anchored" data-anchor-id="sec-rlhf"><span class="header-section-number">4.2</span> Learning Rewards From Preferences</h2>
+<section id="sec-reward-learning" class="level3" data-number="4.2.1">
+<h3 data-number="4.2.1" class="anchored" data-anchor-id="sec-reward-learning"><span class="header-section-number">4.2.1</span> Where do rewards come from?</h3>
+<p>For most of what we want from a language model (be helpful, be honest, write a good summary) nobody can write down a reward function. One older answer to “where do rewards come from” is <em>inverse reinforcement learning</em>, which infers a reward from demonstrations by asking which reward would make the expert’s behavior look optimal, and in its maximum-entropy form it’s closely related to the GAN-style adversarial imitation methods (a discriminator that tells expert from policy behavior is effectively a learned reward). For language models the answer that stuck is simpler. People find it much easier to <em>compare</em> two responses than to score one on an absolute scale, so we collect comparisons.</p>
+</section>
+<section id="sec-bradley-terry" class="level3" data-number="4.2.2">
+<h3 data-number="4.2.2" class="anchored" data-anchor-id="sec-bradley-terry"><span class="header-section-number">4.2.2</span> The Bradley-Terry model</h3>
+<p>Suppose each response y to a prompt x has an unknown reward r(x, y), and when a person compares two responses they prefer y<sub>1</sub> over y<sub>2</sub> with probability</p>
+<p><span class="math display">\[
+p(y_1 \succ y_2 \mid x) = \frac{\exp r(x, y_1)}{\exp r(x, y_1) + \exp r(x, y_2)} = \sigma\big(r(x, y_1) - r(x, y_2)\big),
+\]</span></p>
+<p>where σ is the logistic sigmoid. That’s the <em>Bradley-Terry</em> model (1952), and it’s exactly the model behind Elo ratings in chess, where the probability of winning depends only on the difference in ratings. Only differences of rewards matter, so the rewards are defined up to an additive constant. Given a dataset of comparisons (x, y<sub>w</sub>, y<sub>l</sub>), where y<sub>w</sub> was preferred to y<sub>l</sub>, we fit a <em>reward model</em> r<sub>ψ</sub> by maximum likelihood,</p>
+<p><span class="math display">\[
+\mathcal{L}(\psi) = -\sum_{(x, y_w, y_l)}\log\sigma\big(r_\psi(x, y_w) - r_\psi(x, y_l)\big),
+\]</span></p>
+<p>which is logistic regression on the difference of the two scores. In practice r<sub>ψ</sub> is itself a language model with the vocabulary head replaced by a single number, usually initialized from the SFT model. The gradient for one comparison is −(1 − σ(Δ))∇<sub>ψ</sub>Δ, with Δ = r<sub>ψ</sub>(x, y<sub>w</sub>) − r<sub>ψ</sub>(x, y<sub>l</sub>), so comparisons the model already gets right confidently contribute almost nothing, and the ones it gets wrong contribute the most.</p>
+<div id="ex-4-2-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 4.2.1 (Fitting a Bradley-Terry model)</strong></span> We have n responses with unknown rewards and a list of comparisons, each a pair (w, l) of indices with w preferred. Write <code>fit_bradley_terry(pairs, n, steps, lr)</code>, which starts from zero rewards, does <code>steps</code> steps of gradient ascent on the average log-likelihood, and returns the reward vector shifted to have mean zero. The check simulates comparisons from known rewards and compares your fit with the truth.</p>
+</div>
+<div id="fbf4c0c4" class="cell lc-exercise" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fit_bradley_terry(pairs, n, steps, lr):</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Maximum likelihood Bradley-Terry rewards (mean zero) from an array of (winner, loser) pairs."""</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="d5136351" class="cell lc-check" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> simulate_comparisons(true_r, m, rng):</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    i, j <span class="op">=</span> rng.integers(<span class="bu">len</span>(true_r), size<span class="op">=</span>(<span class="dv">2</span>, m))</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    keep <span class="op">=</span> i <span class="op">!=</span> j<span class="op">;</span> i, j <span class="op">=</span> i[keep], j[keep]</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    win <span class="op">=</span> rng.random(<span class="bu">len</span>(i)) <span class="op">&lt;</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> np.exp(<span class="op">-</span>(true_r[i] <span class="op">-</span> true_r[j])))</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.c_[np.where(win, i, j), np.where(win, j, i)]</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    true_r <span class="op">=</span> rng.normal(<span class="dv">0</span>, <span class="fl">1.5</span>, <span class="dv">12</span>)<span class="op">;</span> true_r <span class="op">-=</span> true_r.mean()</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    pairs <span class="op">=</span> simulate_comparisons(true_r, <span class="dv">4000</span>, rng)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.asarray(fit_bradley_terry(pairs, <span class="dv">12</span>, <span class="dv">2000</span>, <span class="fl">0.5</span>), <span class="bu">float</span>)</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"largest error </span><span class="sc">{</span>np<span class="sc">.</span><span class="bu">abs</span>(r <span class="op">-</span> true_r)<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.3f}</span><span class="ss">;  correlation </span><span class="sc">{</span>np<span class="sc">.</span>corrcoef(r, true_r)[<span class="dv">0</span>, <span class="dv">1</span>]<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">abs</span>(r.mean()) <span class="op">&lt;</span> <span class="fl">1e-9</span> <span class="kw">and</span> np.<span class="bu">abs</span>(r <span class="op">-</span> true_r).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">0.35</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 4.2.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 4.2.1: not attempted yet</code></pre>
+</div>
+</div>
+</section>
+<section id="sec-kl-objective" class="level3" data-number="4.2.3">
+<h3 data-number="4.2.3" class="anchored" data-anchor-id="sec-kl-objective"><span class="header-section-number">4.2.3</span> The KL-regularized objective</h3>
+<p>With a reward model in hand, the obvious move is to maximize it with a policy gradient method. But the reward model is only trained on responses near what the SFT model produces, and outside that region its scores are meaningless, so a policy that optimizes it too hard finds strange texts that the reward model happens to love (gibberish, or responses that game some quirk of it). The standard fix is to keep the policy close to a <em>reference</em> model π<sub>ref</sub>, usually the SFT model, with a KL penalty,</p>
+<p><span class="math display">\[
+\max_{\pi}\;\mathbb{E}_{x}\Big[\mathbb{E}_{y\sim\pi(\cdot|x)}\big[r(x, y)\big] - \beta\, D_{\text{KL}}\big(\pi(\cdot|x)\,\|\,\pi_{\text{ref}}(\cdot|x)\big)\Big].
+\]</span></p>
+<p>This objective has an exact solution, and it’s worth deriving, since it explains a lot. For one prompt, define Z(x) = Σ<sub>y</sub> π<sub>ref</sub>(y|x) exp(r(x, y)/β) and the distribution π<sup>⋆</sup>(y|x) = π<sub>ref</sub>(y|x) exp(r(x, y)/β)/Z(x). Then for any policy π,</p>
+<p><span class="math display">\[
+\begin{align}
+\mathbb{E}_{\pi}\big[r(x, y)\big] - \beta D_{\text{KL}}(\pi\,\|\,\pi_{\text{ref}}) &amp;= \mathbb{E}_{y\sim\pi}\Big[r(x, y) - \beta\log\frac{\pi(y|x)}{\pi_{\text{ref}}(y|x)}\Big] \notag\\
+&amp;= -\beta\,\mathbb{E}_{y\sim\pi}\Big[\log\frac{\pi(y|x)}{\pi_{\text{ref}}(y|x)\exp\big(r(x, y)/\beta\big)}\Big] \notag\\
+&amp;= -\beta\,\mathbb{E}_{y\sim\pi}\Big[\log\frac{\pi(y|x)}{\pi^\star(y|x)}\Big] + \beta\log Z(x) \notag\\
+&amp;= -\beta\, D_{\text{KL}}\big(\pi\,\|\,\pi^\star\big) + \beta\log Z(x) . \tag{4.1}
+\end{align}
+\]</span></p>
+<p>The last term doesn’t depend on π, and the KL divergence is never negative and is zero only when π = π<sup>⋆</sup>, so π<sup>⋆</sup> is the unique optimum. That’s the same Boltzmann form as the soft optimal policy of <a href="03-q-learning.html#sec-max-ent" class="quarto-xref"><span>Section 3.4.2</span></a>, with π<sub>ref</sub> in place of the uniform distribution. The optimal policy <em>reweights</em> the reference model by exp(r/β), so it can only put probability where π<sub>ref</sub> already does, and β controls how far it moves.</p>
+</section>
+<section id="sec-dpo" class="level3" data-number="4.2.4">
+<h3 data-number="4.2.4" class="anchored" data-anchor-id="sec-dpo"><span class="header-section-number">4.2.4</span> Direct preference optimization</h3>
+<p>The closed form leads to a neat shortcut. Solve π<sup>⋆</sup> = π<sub>ref</sub> exp(r/β)/Z for the reward,</p>
+<p><span class="math display">\[
+r(x, y) = \beta\log\frac{\pi^\star(y \mid x)}{\pi_{\text{ref}}(y \mid x)} + \beta\log Z(x),
+\]</span></p>
+<p>and substitute into the Bradley-Terry likelihood. Only differences of rewards between two responses to the <em>same</em> prompt appear, so the intractable β log Z(x) cancels, and we can fit the policy directly to the preferences,</p>
+<p><span class="math display">\[
+\mathcal{L}_{\text{DPO}}(\theta) = -\sum_{(x, y_w, y_l)}\log\sigma\Big(\beta\log\frac{\pi_\theta(y_w|x)}{\pi_{\text{ref}}(y_w|x)} - \beta\log\frac{\pi_\theta(y_l|x)}{\pi_{\text{ref}}(y_l|x)}\Big).
+\]</span></p>
+<p>That’s <em>direct preference optimization</em> (Rafailov and colleagues, 2023), which does the job of reward modelling plus KL-regularized RL with what looks like a supervised loss, with no sampling during training at all. The trade-off is that it only ever learns from the fixed preference dataset, so it’s really an offline method in the sense of <a href="05-offline-rl.html" class="quarto-xref"><span>Chapter 5</span></a>, and on-policy RL against a reward model, which keeps generating and scoring new responses, often does better in practice.</p>
+<div id="ex-4-2-2" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 4.2.2 (The optimal regularized policy)</strong></span> For a single prompt with K possible responses, write <code>kl_optimal_policy(pi_ref, r, beta)</code>, returning π<sup>⋆</sup> ∝ π<sub>ref</sub> exp(r/β) (computed stably in log space), and <code>regularized_objective(pi, pi_ref, r, beta)</code>, returning E<sub>π</sub>[r] − βKL(π‖π<sub>ref</sub>). The check confirms that π<sup>⋆</sup> beats a thousand random perturbations of itself and that the optimal value equals β log Z.</p>
+</div>
+<div id="54bddfdb" class="cell lc-exercise" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> kl_optimal_policy(pi_ref, r, beta):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""pi* proportional to pi_ref * exp(r / beta)."""</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> regularized_objective(pi, pi_ref, r, beta):</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""E_pi[r] - beta * KL(pi || pi_ref)."""</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="75fc1ce4" class="cell lc-check" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> <span class="dv">8</span><span class="op">;</span> pi_ref <span class="op">=</span> rng.dirichlet(np.ones(K))<span class="op">;</span> r <span class="op">=</span> rng.normal(size<span class="op">=</span>K)<span class="op">;</span> beta <span class="op">=</span> <span class="fl">0.3</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    ps <span class="op">=</span> np.asarray(kl_optimal_policy(pi_ref, r, beta), <span class="bu">float</span>)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    best <span class="op">=</span> regularized_objective(ps, pi_ref, r, beta)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    logZ <span class="op">=</span> np.log(np.<span class="bu">sum</span>(pi_ref <span class="op">*</span> np.exp(r <span class="op">/</span> beta)))</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    worse <span class="op">=</span> <span class="bu">all</span>(regularized_objective(q <span class="op">/</span> q.<span class="bu">sum</span>(), pi_ref, r, beta) <span class="op">&lt;=</span> best <span class="op">+</span> <span class="fl">1e-12</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> q <span class="kw">in</span> np.clip(ps <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.05</span>, (<span class="dv">1000</span>, K)), <span class="fl">1e-9</span>, <span class="va">None</span>))</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    big <span class="op">=</span> np.asarray(kl_optimal_policy(pi_ref, r <span class="op">*</span> <span class="dv">1000</span>, beta), <span class="bu">float</span>)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"optimal value </span><span class="sc">{</span>best<span class="sc">:.6f}</span><span class="ss">, beta log Z </span><span class="sc">{</span>beta <span class="op">*</span> logZ<span class="sc">:.6f}</span><span class="ss">"</span>)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">abs</span>(ps.<span class="bu">sum</span>() <span class="op">-</span> <span class="dv">1</span>) <span class="op">&lt;</span> <span class="fl">1e-12</span> <span class="kw">and</span> <span class="bu">abs</span>(best <span class="op">-</span> beta <span class="op">*</span> logZ) <span class="op">&lt;</span> <span class="fl">1e-10</span> <span class="kw">and</span> worse <span class="kw">and</span> np.<span class="bu">all</span>(np.isfinite(big))</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 4.2.2"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 4.2.2: not attempted yet</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="sec-llm-pg" class="level2" data-number="4.3">
+<h2 data-number="4.3" class="anchored" data-anchor-id="sec-llm-pg"><span class="header-section-number">4.3</span> Policy Gradients For Language Models</h2>
+<section id="sec-rlhf-ppo" class="level3" data-number="4.3.1">
+<h3 data-number="4.3.1" class="anchored" data-anchor-id="sec-rlhf-ppo"><span class="header-section-number">4.3.1</span> PPO with a learned reward</h3>
+<p>The original RLHF recipe (used for InstructGPT, Ouyang and colleagues, 2022) runs PPO from <a href="02-policy-gradients.html#sec-ppo-clip" class="quarto-xref"><span>Section 2.4.4</span></a> on the token-level MDP. For each batch of prompts the policy samples completions, the reward model scores each finished completion, and the KL penalty is folded into the reward, usually per token, r<sub>t</sub> = −β(log π<sub>θ</sub>(y<sub>t</sub>|·) − log π<sub>ref</sub>(y<sub>t</sub>|·)) plus the reward model’s score on the final token. A value function, often a separate head on the same transformer or a copy of the whole network, estimates the value of each prefix, trained only on completion tokens, and GAE turns the rewards and values into per-token advantages. Then PPO takes several epochs of clipped updates on the batch. The importance ratios here are per token, π<sub>θ</sub>(y<sub>t</sub>|·)/π<sub>old</sub>(y<sub>t</sub>|·), with π<sub>old</sub> the policy that sampled the batch.</p>
+</section>
+<section id="sec-grpo" class="level3" data-number="4.3.2">
+<h3 data-number="4.3.2" class="anchored" data-anchor-id="sec-grpo"><span class="header-section-number">4.3.2</span> Group baselines and GRPO</h3>
+<p>The value network is expensive (it’s as big as the policy) and hard to train well when the reward only arrives at the end. A simpler alternative, which has become standard for reasoning tasks, gets a baseline without any value function. For each prompt x<sub>i</sub>, sample a <em>group</em> of G completions y<sub>i,1</sub>, …, y<sub>i,G</sub>, score them, and use the group’s own statistics as the baseline,</p>
+<p><span class="math display">\[
+A_{i,j} = \frac{r_{i,j} - \mu_i}{\sigma_i + \varepsilon}, \qquad \mu_i = \frac{1}{G}\sum_{j=1}^{G} r_{i,j}, \qquad \sigma_i = \sqrt{\frac{1}{G}\sum_{j=1}^{G}(r_{i,j} - \mu_i)^2} .
+\]</span></p>
+<p>The group mean is a Monte Carlo estimate of V(x<sub>i</sub>), exactly the baseline of <a href="02-policy-gradients.html#sec-baselines" class="quarto-xref"><span>Section 2.2.2</span></a> (it’s very slightly biased since each completion’s own reward is in the mean, which a leave-one-out mean fixes), and dividing by the group’s standard deviation is the advantage normalization of the same section, done per prompt. Every token of completion j then gets the same advantage A<sub>i,j</sub>. Using this with a single on-policy gradient step is just REINFORCE with a group baseline, and combining it with PPO’s clipped ratio and several epochs is <em>GRPO</em> (group relative policy optimization, from DeepSeek’s work on math reasoning, Shao and colleagues, 2024),</p>
+<p><span class="math display">\[
+\mathcal{L}^{\text{GRPO}}(\theta) = -\frac{1}{N}\sum_{i}\frac{1}{T_i}\sum_{t=1}^{T_i}\min\Big(\rho_{i,t}A_i,\;\text{clip}(\rho_{i,t}, 1-\epsilon, 1+\epsilon)A_i\Big) + \beta\,\widehat{\text{KL}},
+\]</span></p>
+<p>where i now runs over completions, ρ<sub>i,t</sub> = π<sub>θ</sub>/π<sub>old</sub> for token t of completion i, and the per-sequence average over tokens keeps long completions from dominating. Notice that if all G completions of a prompt get the same reward (all right or all wrong), the advantages are all zero and the prompt contributes nothing, so prompts that are too easy or too hard are wasted, which is why the difficulty of the training prompts matters a lot.</p>
+<div id="ex-4-3-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 4.3.1 (Group-normalized advantages)</strong></span> Write <code>group_advantages(rewards, G, normalize=True, eps=1e-6)</code>, where <code>rewards</code> is a flat array of length (number of prompts) × G, ordered prompt by prompt, returning a flat array of advantages r<sub>i,j</sub> − μ<sub>i</sub>, divided by σ<sub>i</sub> + ε when <code>normalize</code> is true. The check includes a group where every completion got the same reward.</p>
+</div>
+<div id="f802c8a0" class="cell lc-exercise" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> group_advantages(rewards, G, normalize<span class="op">=</span><span class="va">True</span>, eps<span class="op">=</span><span class="fl">1e-6</span>):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Group-relative advantages for a flat array of rewards, G completions per prompt."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="017821c8" class="cell lc-check" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.array([<span class="fl">1.0</span>, <span class="fl">0.0</span>, <span class="fl">0.0</span>, <span class="fl">1.0</span>,   <span class="fl">0.2</span>, <span class="fl">0.2</span>, <span class="fl">0.2</span>, <span class="fl">0.2</span>,   <span class="fl">1.0</span>, <span class="fl">1.1</span>, <span class="fl">0.0</span>, <span class="fl">0.0</span>])</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.asarray(group_advantages(r, <span class="dv">4</span>), <span class="bu">float</span>)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    b <span class="op">=</span> np.asarray(group_advantages(r, <span class="dv">4</span>, normalize<span class="op">=</span><span class="va">False</span>), <span class="bu">float</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"normalized:"</span>, np.<span class="bu">round</span>(a, <span class="dv">3</span>), <span class="st">"</span><span class="ch">\n</span><span class="st">raw:       "</span>, np.<span class="bu">round</span>(b, <span class="dv">3</span>))</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> a.reshape(<span class="dv">3</span>, <span class="dv">4</span>)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (np.allclose(g.mean(<span class="dv">1</span>), <span class="dv">0</span>) <span class="kw">and</span> np.allclose(a[<span class="dv">4</span>:<span class="dv">8</span>], <span class="dv">0</span>) <span class="kw">and</span> np.allclose(a[:<span class="dv">4</span>], [<span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>], atol<span class="op">=</span><span class="fl">1e-5</span>)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>            <span class="kw">and</span> np.allclose(b.reshape(<span class="dv">3</span>, <span class="dv">4</span>).mean(<span class="dv">1</span>), <span class="dv">0</span>) <span class="kw">and</span> <span class="bu">abs</span>(b[<span class="dv">0</span>] <span class="op">-</span> <span class="fl">0.5</span>) <span class="op">&lt;</span> <span class="fl">1e-12</span>)</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 4.3.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 4.3.1: not attempted yet</code></pre>
+</div>
+</div>
+</section>
+<section id="sec-kl-estimators" class="level3" data-number="4.3.3">
+<h3 data-number="4.3.3" class="anchored" data-anchor-id="sec-kl-estimators"><span class="header-section-number">4.3.3</span> Estimating the KL divergence</h3>
+<p>The KL term needs some care, because computing the exact KL between two distributions over a hundred thousand tokens at every position of every completion is expensive in both compute and memory (it needs the full reference model logits, not just the log-probability of the sampled token). So we estimate it from the sampled tokens alone. Write Δ = log π<sub>ref</sub>(a|s) − log π<sub>θ</sub>(a|s) for a token a sampled from π<sub>θ</sub>. The obvious estimator is k<sub>1</sub> = −Δ, since <span class="math inline">\(\mathbb{E}_{\pi_\theta}[-\Delta] = \mathbb{E}_{\pi_\theta}[\log \pi_\theta/\pi_{\text{ref}}]\)</span> = KL(π<sub>θ</sub>‖π<sub>ref</sub>). It’s unbiased, but it’s negative for about half the samples even though the KL is positive, so it’s noisy. A better one (from a note by John Schulman) is</p>
+<p><span class="math display">\[
+k_3 = e^{\Delta} - \Delta - 1 .
+\]</span></p>
+<p>It’s unbiased too, since the first term has expectation one,</p>
+<p><span class="math display">\[
+\begin{align}
+\mathbb{E}_{a\sim\pi_\theta}\big[k_3\big] &amp;= \mathbb{E}_{a\sim\pi_\theta}\Big[\frac{\pi_{\text{ref}}(a|s)}{\pi_\theta(a|s)}\Big] - \mathbb{E}_{a\sim\pi_\theta}\big[\Delta\big] - 1 \notag\\
+&amp;= \sum_a\pi_{\text{ref}}(a|s) + \mathbb{E}_{a\sim\pi_\theta}\Big[\log\frac{\pi_\theta(a|s)}{\pi_{\text{ref}}(a|s)}\Big] - 1 \notag\\
+&amp;= 1 + D_{\text{KL}}\big(\pi_\theta\,\|\,\pi_{\text{ref}}\big) - 1 \notag\\
+&amp;= D_{\text{KL}}\big(\pi_\theta\,\|\,\pi_{\text{ref}}\big) , \tag{4.2}
+\end{align}
+\]</span></p>
+<p>and it’s never negative, since e<sup>Δ</sup> ≥ 1 + Δ for every real Δ (the exponential lies above its tangent line at zero). Adding the term e<sup>Δ</sup> − 1, which has mean zero, works like a control variate, cancelling most of the noise of −Δ.</p>
+<div id="ex-4-3-2" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 4.3.2 (KL estimators)</strong></span> Write <code>kl_estimates(logp, logp_ref)</code>, which takes the log-probabilities of sampled tokens under the policy and the reference and returns the two arrays of per-sample estimates k<sub>1</sub> and k<sub>3</sub>. The check samples tokens from a random policy over 50 tokens and compares the averages with the exact KL, and prints their standard deviations.</p>
+</div>
+<div id="eb07a871" class="cell lc-exercise" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> kl_estimates(logp, logp_ref):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Per-sample KL estimators k1 = -Delta and k3 = exp(Delta) - Delta - 1, with Delta = logp_ref - logp."""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="8273ca10" class="cell lc-check" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    lp <span class="op">=</span> log_softmax(rng.normal(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">50</span>))<span class="op">;</span> lr_ <span class="op">=</span> log_softmax(lp <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.4</span>, <span class="dv">50</span>))</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    exact <span class="op">=</span> np.<span class="bu">sum</span>(np.exp(lp) <span class="op">*</span> (lp <span class="op">-</span> lr_))</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> rng.choice(<span class="dv">50</span>, size<span class="op">=</span><span class="dv">200000</span>, p<span class="op">=</span>np.exp(lp))</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    k1, k3 <span class="op">=</span> (np.asarray(v, <span class="bu">float</span>) <span class="cf">for</span> v <span class="kw">in</span> kl_estimates(lp[a], lr_[a]))</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"exact KL </span><span class="sc">{</span>exact<span class="sc">:.5f}</span><span class="ss">;  k1 </span><span class="sc">{</span>k1<span class="sc">.</span>mean()<span class="sc">:.5f}</span><span class="ss"> ± </span><span class="sc">{</span>k1<span class="sc">.</span>std()<span class="sc">:.3f}</span><span class="ss">;  k3 </span><span class="sc">{</span>k3<span class="sc">.</span>mean()<span class="sc">:.5f}</span><span class="ss"> ± </span><span class="sc">{</span>k3<span class="sc">.</span>std()<span class="sc">:.3f}</span><span class="ss">;  min k3 </span><span class="sc">{</span>k3<span class="sc">.</span><span class="bu">min</span>()<span class="sc">:.2e}</span><span class="ss">"</span>)</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">abs</span>(k1.mean() <span class="op">-</span> exact) <span class="op">&lt;</span> <span class="fl">0.005</span> <span class="kw">and</span> <span class="bu">abs</span>(k3.mean() <span class="op">-</span> exact) <span class="op">&lt;</span> <span class="fl">0.005</span> <span class="kw">and</span> k3.<span class="bu">min</span>() <span class="op">&gt;=</span> <span class="dv">0</span> <span class="kw">and</span> k3.std() <span class="op">&lt;</span> k1.std()</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 4.3.2"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 4.3.2: not attempted yet</code></pre>
+</div>
+</div>
+<div id="8d27bab5" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>lp <span class="op">=</span> log_softmax(rng.normal(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">50</span>))<span class="op">;</span> lr_ <span class="op">=</span> log_softmax(lp <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.4</span>, <span class="dv">50</span>))</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>a <span class="op">=</span> rng.choice(<span class="dv">50</span>, size<span class="op">=</span><span class="dv">20000</span>, p<span class="op">=</span>np.exp(lp))<span class="op">;</span> d <span class="op">=</span> lr_[a] <span class="op">-</span> lp[a]</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">6.5</span>, <span class="dv">3</span>))</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>bins <span class="op">=</span> np.linspace(<span class="op">-</span><span class="fl">0.8</span>, <span class="fl">0.8</span>, <span class="dv">80</span>)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>ax.hist(<span class="op">-</span>d, bins<span class="op">=</span>bins, color<span class="op">=</span><span class="st">"#9BB5D8"</span>, label<span class="op">=</span><span class="st">"k₁"</span>)<span class="op">;</span> ax.hist(np.exp(d) <span class="op">-</span> d <span class="op">-</span> <span class="dv">1</span>, bins<span class="op">=</span>bins, color<span class="op">=</span><span class="st">"#1F3F6E"</span>, alpha<span class="op">=</span><span class="fl">0.85</span>, label<span class="op">=</span><span class="st">"k₃"</span>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>ax.axvline(np.<span class="bu">sum</span>(np.exp(lp) <span class="op">*</span> (lp <span class="op">-</span> lr_)), color<span class="op">=</span><span class="st">"#E07A3F"</span>)<span class="op">;</span> ax.set_xlabel(<span class="st">"per-token estimate"</span>)<span class="op">;</span> ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="04-llm-rl_files/figure-html/cell-13-output-1.png" width="614" height="278" class="figure-img"></p>
+<figcaption>Distribution of the per-token KL estimates k₁ = −Δ (light) and k₃ = e^Δ − Δ − 1 (dark) for tokens sampled from a policy over 50 tokens whose exact KL to the reference is marked by the vertical line. Both are unbiased, but k₁ is negative for many samples and much more spread out, while k₃ is always non-negative.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="sec-rlvr" class="level2" data-number="4.4">
+<h2 data-number="4.4" class="anchored" data-anchor-id="sec-rlvr"><span class="header-section-number">4.4</span> Verifiable Rewards And Reasoning</h2>
+<section id="sec-verifiers" class="level3" data-number="4.4.1">
+<h3 data-number="4.4.1" class="anchored" data-anchor-id="sec-verifiers"><span class="header-section-number">4.4.1</span> Rewards from verifiers</h3>
+<p>For math problems with a final numerical answer, code with unit tests, or puzzles with a checkable solution, we don’t need people or a learned reward model at all, since a program can check the answer. <em>RL from verifiable rewards</em> samples a group of attempts per problem, gives reward 1 to the correct ones (often with a small bonus for the right output format, like putting the answer in a box), and runs GRPO or a similar method. The striking finding of the last couple of years is that this alone can teach models to produce long chains of reasoning before answering, to check their own work and to backtrack, without anyone demonstrating those behaviors, since the reasoning is just part of the completion and whatever kind of reasoning tends to lead to correct answers gets reinforced. A <em>process reward</em>, which scores each step of the reasoning instead of just the final answer, can give denser feedback, but it needs a model that judges steps, which brings back the problems of learned rewards.</p>
+<p>Here’s a small simulation of the idea, in the sequence-level view. There are 20 “problems”, and for each one the policy chooses among 8 possible “solution strategies” (think of them as whole completions), only some of which are correct, with a softmax over learnable logits, initialized from a reference model that prefers some wrong strategies. We compare REINFORCE with a group baseline (one gradient step per batch) against GRPO with clipping and several epochs.</p>
+<div id="edec3d40" class="cell" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> make_problems(n<span class="op">=</span><span class="dv">20</span>, K<span class="op">=</span><span class="dv">8</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    correct <span class="op">=</span> rng.random((n, K)) <span class="op">&lt;</span> <span class="fl">0.25</span><span class="op">;</span> correct[np.arange(n), rng.integers(K, size<span class="op">=</span>n)] <span class="op">=</span> <span class="va">True</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    ref_logits <span class="op">=</span> rng.normal(<span class="dv">0</span>, <span class="dv">1</span>, (n, K)) <span class="op">-</span> <span class="fl">1.0</span> <span class="op">*</span> correct          <span class="co"># the reference model prefers wrong answers a bit</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> correct, ref_logits</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> train_verifier(epochs, iters<span class="op">=</span><span class="dv">60</span>, G<span class="op">=</span><span class="dv">8</span>, lr<span class="op">=</span><span class="fl">0.5</span>, eps<span class="op">=</span><span class="fl">0.2</span>, beta<span class="op">=</span><span class="fl">0.02</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    correct, ref <span class="op">=</span> make_problems()</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)<span class="op">;</span> n, K <span class="op">=</span> correct.shape</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>    theta <span class="op">=</span> ref.copy()<span class="op">;</span> acc <span class="op">=</span> []</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> np.exp(log_softmax(theta))<span class="op">;</span> acc.append(np.mean(np.<span class="bu">sum</span>(p <span class="op">*</span> correct, <span class="dv">1</span>)))</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>        y <span class="op">=</span> np.array([rng.choice(K, size<span class="op">=</span>G, p<span class="op">=</span>p[i]) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(n)])         <span class="co"># (n, G) sampled strategies</span></span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> correct[np.arange(n)[:, <span class="va">None</span>], y].astype(<span class="bu">float</span>)</span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> (r <span class="op">-</span> r.mean(<span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)) <span class="op">/</span> (r.std(<span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>) <span class="op">+</span> <span class="fl">1e-6</span>)</span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>        logp_old <span class="op">=</span> log_softmax(theta)[np.arange(n)[:, <span class="va">None</span>], y]</span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(epochs):</span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>            lp <span class="op">=</span> log_softmax(theta)<span class="op">;</span> logp <span class="op">=</span> lp[np.arange(n)[:, <span class="va">None</span>], y]</span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>            ratio <span class="op">=</span> np.exp(logp <span class="op">-</span> logp_old)</span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>            use <span class="op">=</span> <span class="op">~</span>(((A <span class="op">&gt;</span> <span class="dv">0</span>) <span class="op">&amp;</span> (ratio <span class="op">&gt;</span> <span class="dv">1</span> <span class="op">+</span> eps)) <span class="op">|</span> ((A <span class="op">&lt;</span> <span class="dv">0</span>) <span class="op">&amp;</span> (ratio <span class="op">&lt;</span> <span class="dv">1</span> <span class="op">-</span> eps)))</span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>            w <span class="op">=</span> ratio <span class="op">*</span> A <span class="op">*</span> use                                               <span class="co"># d objective / d logp</span></span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>            grad <span class="op">=</span> np.zeros_like(theta)</span>
+<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a>            pr <span class="op">=</span> np.exp(lp)</span>
+<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> g <span class="kw">in</span> <span class="bu">range</span>(G):</span>
+<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>                onehot <span class="op">=</span> np.eye(K)[y[:, g]]</span>
+<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a>                grad <span class="op">+=</span> w[:, g:g <span class="op">+</span> <span class="dv">1</span>] <span class="op">*</span> (onehot <span class="op">-</span> pr)</span>
+<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a>            grad <span class="op">/=</span> G</span>
+<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a>            kl_grad <span class="op">=</span> pr <span class="op">*</span> ((lp <span class="op">-</span> log_softmax(ref)) <span class="op">-</span> np.<span class="bu">sum</span>(pr <span class="op">*</span> (lp <span class="op">-</span> log_softmax(ref)), <span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>))</span>
+<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a>            theta <span class="op">+=</span> lr <span class="op">*</span> (grad <span class="op">-</span> beta <span class="op">*</span> kl_grad)</span>
+<span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(acc)</span>
+<span id="cb18-31"><a href="#cb18-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-32"><a href="#cb18-32" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">6.5</span>, <span class="fl">3.3</span>))</span>
+<span id="cb18-33"><a href="#cb18-33" aria-hidden="true" tabindex="-1"></a>ax.plot(np.mean([train_verifier(<span class="dv">1</span>, seed<span class="op">=</span>k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)], <span class="dv">0</span>), color<span class="op">=</span><span class="st">"#9BB5D8"</span>, label<span class="op">=</span><span class="st">"REINFORCE, group baseline"</span>)</span>
+<span id="cb18-34"><a href="#cb18-34" aria-hidden="true" tabindex="-1"></a>ax.plot(np.mean([train_verifier(<span class="dv">4</span>, seed<span class="op">=</span>k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)], <span class="dv">0</span>), color<span class="op">=</span><span class="st">"#1F3F6E"</span>, label<span class="op">=</span><span class="st">"GRPO, 4 epochs"</span>)</span>
+<span id="cb18-35"><a href="#cb18-35" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"iteration"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"expected accuracy"</span>)<span class="op">;</span> ax.set_ylim(<span class="dv">0</span>, <span class="dv">1</span>)<span class="op">;</span> ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb18-36"><a href="#cb18-36" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="04-llm-rl_files/figure-html/cell-14-output-1.png" width="614" height="307" class="figure-img"></p>
+<figcaption>Accuracy on 20 toy problems during training against a verifier, for group-baseline REINFORCE with one update per batch (light) and GRPO with 4 clipped epochs per batch (dark), both sampling 8 attempts per problem and averaged over 5 runs. Both improve on the reference model’s starting accuracy; GRPO gets more out of each batch.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="ex-4-4-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 4.4.1 (The group policy gradient)</strong></span> In the sequence-level view with a softmax policy over K strategies per problem, logits θ of shape (n, K), write <code>group_pg(theta, y, A)</code>, where <code>y</code> (n, G) holds the sampled strategies and <code>A</code> (n, G) their advantages, returning the gradient of (1/G)Σ<sub>j</sub>A<sub>i,j</sub> log π<sub>θ</sub>(y<sub>i,j</sub> | i) with respect to θ, an (n, K) array. Recall that the gradient of log softmax(θ<sub>i</sub>)<sub>k</sub> with respect to θ<sub>i</sub> is e<sub>k</sub> − π<sub>θ</sub>(· | i). The check compares with finite differences.</p>
+</div>
+<div id="ed025ab0" class="cell lc-exercise" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> group_pg(theta, y, A):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Gradient of (1/G) sum_j A[i, j] log pi(y[i, j] | i) with respect to theta, shape (n, K)."""</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="01d977d7" class="cell lc-check" data-execution_count="15">
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">3</span>)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    n, K, G <span class="op">=</span> <span class="dv">4</span>, <span class="dv">6</span>, <span class="dv">5</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    theta <span class="op">=</span> rng.normal(size<span class="op">=</span>(n, K))<span class="op">;</span> y <span class="op">=</span> rng.integers(K, size<span class="op">=</span>(n, G))<span class="op">;</span> A <span class="op">=</span> rng.normal(size<span class="op">=</span>(n, G))</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    obj <span class="op">=</span> <span class="kw">lambda</span> th: np.<span class="bu">sum</span>(A <span class="op">*</span> log_softmax(th)[np.arange(n)[:, <span class="va">None</span>], y]) <span class="op">/</span> G</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> np.asarray(group_pg(theta, y, A), <span class="bu">float</span>)</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    num <span class="op">=</span> np.zeros_like(theta)</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(n):</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(K):</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>            e <span class="op">=</span> np.zeros_like(theta)<span class="op">;</span> e[i, k] <span class="op">=</span> <span class="fl">1e-6</span></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>            num[i, k] <span class="op">=</span> (obj(theta <span class="op">+</span> e) <span class="op">-</span> obj(theta <span class="op">-</span> e)) <span class="op">/</span> <span class="fl">2e-6</span></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"largest gradient error:"</span>, np.<span class="bu">abs</span>(g <span class="op">-</span> num).<span class="bu">max</span>())</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> g.shape <span class="op">==</span> (n, K) <span class="kw">and</span> np.<span class="bu">abs</span>(g <span class="op">-</span> num).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-6</span></span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 4.4.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 4.4.1: not attempted yet</code></pre>
+</div>
+</div>
+</section>
+<section id="sec-overoptimization" class="level3" data-number="4.4.2">
+<h3 data-number="4.4.2" class="anchored" data-anchor-id="sec-overoptimization"><span class="header-section-number">4.4.2</span> Reward hacking and overoptimization</h3>
+<p>Whenever the reward is a proxy for what we really want, optimizing it hard enough eventually finds the gap between the two, which is Goodhart’s law in RL form. With a learned reward model the gap is the model’s mistakes, and Gao, Schulman and Hilton (2023) measured it carefully, finding that as the policy moves further from the reference (measured by KL), the proxy reward keeps going up while the true reward first rises and then falls. Even verifiers can be gamed, by outputs that satisfy the checker without solving the problem (code that special-cases the unit tests, for example). This is the practical reason for the KL penalty and for not training too long, and it’s why a lot of care goes into reward models and verifiers.</p>
+<p>We can see the effect exactly with the closed-form optimal policy of <a href="#sec-kl-objective" class="quarto-xref"><span>Section 4.2.3</span></a>. Take 200 responses whose true quality is r<sub>true</sub>, and a proxy reward model that’s mostly right but that hugely overrates a handful of responses (the ones that found a quirk). For each β we compute π<sup>⋆</sup> ∝ π<sub>ref</sub> exp(r<sub>proxy</sub>/β) and plot its proxy and true reward against its KL from the reference.</p>
+<div id="7946917c" class="cell" data-execution_count="16">
+<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>K <span class="op">=</span> <span class="dv">200</span><span class="op">;</span> r_true <span class="op">=</span> rng.normal(size<span class="op">=</span>K)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>r_proxy <span class="op">=</span> r_true <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.3</span>, K)<span class="op">;</span> hacks <span class="op">=</span> rng.choice(K, <span class="dv">4</span>, replace<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>r_proxy[hacks] <span class="op">+=</span> <span class="fl">4.0</span><span class="op">;</span> r_true[hacks] <span class="op">-=</span> <span class="fl">2.0</span>                    <span class="co"># responses that fool the reward model</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>pi_ref <span class="op">=</span> np.exp(log_softmax(rng.normal(<span class="dv">0</span>, <span class="dv">1</span>, K)))</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>kls, prox, true_ <span class="op">=</span> [], [], []</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> beta <span class="kw">in</span> np.logspace(<span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>, <span class="dv">60</span>):</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    lp <span class="op">=</span> np.log(pi_ref) <span class="op">+</span> r_proxy <span class="op">/</span> beta<span class="op">;</span> p <span class="op">=</span> np.exp(lp <span class="op">-</span> lp.<span class="bu">max</span>())<span class="op">;</span> p <span class="op">/=</span> p.<span class="bu">sum</span>()</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    kls.append(np.<span class="bu">sum</span>(p <span class="op">*</span> np.log(p <span class="op">/</span> pi_ref <span class="op">+</span> <span class="fl">1e-300</span>)))<span class="op">;</span> prox.append(p <span class="op">@</span> r_proxy)<span class="op">;</span> true_.append(p <span class="op">@</span> r_true)</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">6.5</span>, <span class="fl">3.3</span>))</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>ax.plot(kls, prox, color<span class="op">=</span><span class="st">"#9BB5D8"</span>, label<span class="op">=</span><span class="st">"proxy reward"</span>)<span class="op">;</span> ax.plot(kls, true_, color<span class="op">=</span><span class="st">"#1F3F6E"</span>, label<span class="op">=</span><span class="st">"true reward"</span>)</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"KL(π* ‖ π_ref)"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"expected reward"</span>)<span class="op">;</span> ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="04-llm-rl_files/figure-html/cell-17-output-1.png" width="614" height="307" class="figure-img"></p>
+<figcaption>Proxy reward (light) and true reward (dark) of the KL-regularized optimal policy π* ∝ π_ref exp(r_proxy/β), against its KL divergence from the reference, as β decreases from 10 to 0.01. The proxy keeps improving, but the true reward peaks and then collapses once the policy concentrates on the few responses the proxy wrongly overrates.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Everything in this chapter has been on-policy in the end (even DPO’s data was collected once by some other policy, which is exactly the subject of the next chapter). The question of how to learn from a fixed pile of data that we can’t add to, without the policy wandering off into regions where our estimates are garbage, is what offline reinforcement learning is about, and it has a lot in common with the KL constraints we just saw.</p>
+
+
+</section>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./03-q-learning.html" class="pagination-link" aria-label="Q Learning">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Q Learning</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./05-offline-rl.html" class="pagination-link" aria-label="Offline RL">
+        <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Offline RL</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p><a href="../">← Reinforcement Learning</a> · <a href="../../../#notes">All notes</a></p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+<p>© 2026 Hieu Nguyen</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="site_libs/quarto-contrib/livecells-0.2.0/livecells.js"></script>
+</body></html>

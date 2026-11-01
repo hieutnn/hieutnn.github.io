@@ -1,0 +1,421 @@
+# Q Learning {#sec-q-learning}
+
+Policy gradient methods keep an explicit policy and nudge it uphill, and they have to throw their data away after every update, since the gradient formula is an expectation under the *current* policy. This chapter is about the other big family, value-based methods, which turn things around. Instead of a policy we learn a Q-function, and the policy is whatever action the Q-function says is best. The payoff is that the Q-function can be learned from transitions collected by *any* policy, old versions of ours, a human, a random agent, which makes these methods far more sample efficient, and it's also what makes the offline methods of @sec-offline-rl possible at all. The price is that we lose the comfortable guarantee of gradient ascent, and a lot of this chapter is about the tricks that make Q-learning work anyway, from replay buffers and target networks to double Q-learning, and then, for continuous actions, soft actor-critic.
+
+```{python}
+#| code-fold: true
+#| code-summary: "Setup: imports, the check helper and the cliff-walking gridworld"
+#| classes: lc-autorun
+# [Setup] Run once. Imports, the check helper, and a cliff-walking gridworld.
+import numpy as np
+import matplotlib.pyplot as plt
+
+def check(name, test):
+    """Run test(), which returns True or False, and report the result without ever raising."""
+    try:
+        ok = test()
+    except NotImplementedError:
+        print(f"{name}: not attempted yet")
+        return
+    except Exception as err:
+        print(f"{name}: your code raised {type(err).__name__}: {err}")
+        return
+    print(f"{name}: " + ("passed" if ok else "not yet. Something is off, see the output above."))
+
+class Cliff:
+    """4 x 12 grid. Start at the bottom-left, goal at the bottom-right, the cells between them on the bottom row
+    are a cliff: stepping in costs -100 and sends you back to the start. Every other step costs -1.
+    Actions 0..3 = up, right, down, left. States are numbered row * 12 + col."""
+    H, W = 4, 12
+    start, goal = 3 * 12 + 0, 3 * 12 + 11
+    moves = [(-1, 0), (0, 1), (1, 0), (0, -1)]
+    def step(self, s, a):
+        r, c = divmod(s, self.W)
+        nr = min(max(r + self.moves[a][0], 0), self.H - 1); nc = min(max(c + self.moves[a][1], 0), self.W - 1)
+        if nr == 3 and 1 <= nc <= 10:
+            return self.start, -100.0, False
+        s2 = nr * self.W + nc
+        return s2, -1.0, s2 == self.goal
+
+cliff = Cliff()
+```
+
+## From Values To Q-Learning {#sec-fitted-q}
+
+### Acting greedily {#sec-greedy}
+
+In @sec-value-functions we saw that if we know Q^π^ for some policy π, the policy that picks argmax~a~ Q^π^(s, a) in every state is at least as good as π. That suggests skipping the policy entirely. Repeatedly estimate the Q-function of the current greedy policy and make the policy greedy with respect to it, which is policy iteration, and if we fold the two steps together we get value iteration, with the backup V(s) ← max~a~[r(s, a) + γE[V(s')]]. The problem is the expectation over s', which needs the dynamics. But if we back up *Q-values* instead of state values, the max moves inside where it only needs the next state,
+
+$$
+Q(s, a) \leftarrow r(s, a) + \gamma\,\mathbb{E}_{s'\sim p(s'|s,a)}\Big[\max_{a'} Q(s', a')\Big],
+$$
+
+and the expectation can now be estimated from samples, since any single observed transition (s, a, r, s') gives an unbiased estimate of the right-hand side, y = r + γ max~a'~ Q(s', a'). That's the whole trick, and it's why value-based RL doesn't need a model.
+
+### Fitted Q-iteration {#sec-fqi}
+
+With a function approximator Q~ϕ~ (a neural network, say) we can't set Q(s, a) to anything directly, but we can regress it towards the targets. *Fitted Q-iteration* repeats:
+
+1. Collect a dataset of transitions {(s~i~, a~i~, s'~i~, r~i~)} using *some* policy.
+2. Compute targets y~i~ = r~i~ + γ max~a'~ Q~ϕ~(s'~i~, a').
+3. Set ϕ ← argmin~ϕ~ ½Σ~i~‖Q~ϕ~(s~i~, a~i~) − y~i~‖², and go back to step 2 (and occasionally step 1).
+
+Nothing in steps 2 and 3 cares which policy collected the data, so fitted Q-iteration is *off-policy*. The one thing that matters is that the data covers the states and actions the greedy policy will use, which is why we still need some exploration (and why learning entirely from a fixed dataset, the offline setting, is harder than it looks, as @sec-offline-rl explains). Taking the idea to the extreme of one transition at a time and one gradient step at a time gives *online Q-learning*,
+
+$$
+\phi \leftarrow \phi - \alpha\,\frac{dQ_\phi}{d\phi}(s_i, a_i)\Big(Q_\phi(s_i, a_i) - \big[r_i + \gamma\max_{a'}Q_\phi(s'_i, a')\big]\Big),
+$$
+
+which for a table reduces to the classic update of Watkins (1989), Q(s, a) ← Q(s, a) + α(r + γ max~a'~ Q(s', a') − Q(s, a)).
+
+For collecting the data, acting completely greedily is a bad idea, since early on the Q-function is wrong and the greedy policy might never try the actions that would show it's wrong. The two standard exploration rules are *ε-greedy*, which takes the greedy action with probability 1 − ε and a uniformly random one otherwise, and *Boltzmann* exploration, which samples a with probability proportional to exp(Q(s, a)/T), so that actions that look almost as good get tried more often than terrible ones. In practice ε usually starts near 1 and decays over training.
+
+::: {#ex-3-1-1 .exercise}
+[**Exercise 3.1.1 (Tabular Q-learning)**]{.theorem-title} Write `q_learning(env, episodes, alpha, gamma, eps, rng, max_steps=500)`, which runs Watkins' Q-learning with ε-greedy exploration on the cliff world, starting every episode at `env.start` with a Q-table of zeros of shape (48, 4). Break ties in the greedy action at random (`rng.choice(np.flatnonzero(q == q.max()))`), and don't bootstrap from the goal (use y = r when `done`). Return the Q-table and the list of total rewards per episode. The check confirms that the greedy path at the end is the shortest one, right along the edge of the cliff.
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def q_learning(env, episodes, alpha, gamma, eps, rng, max_steps=500):
+    """Tabular epsilon-greedy Q-learning. Returns (Q, returns per episode)."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def greedy_path(env, Q, max_steps=60):
+    s, path = env.start, [env.start]
+    for _ in range(max_steps):
+        s, r, done = env.step(s, int(np.argmax(Q[s])))
+        path.append(s)
+        if done:
+            break
+    return path
+
+def test():
+    Q, rets = q_learning(cliff, 500, 0.5, 1.0, 0.1, np.random.default_rng(0))
+    path = greedy_path(cliff, np.asarray(Q))
+    print(f"greedy path length {len(path) - 1} steps (shortest possible is 13);  average return over the last 50 episodes {np.mean(rets[-50:]):.1f}")
+    return path[-1] == cliff.goal and len(path) - 1 == 13 and len(rets) == 500
+check("Exercise 3.1.1", test)
+```
+
+```{python}
+#| fig-cap: "Q-learning on the cliff world with ε = 0.1. Left: the return of each training episode (smoothed over 10 episodes). Right: the greedy path after training (blue) hugging the cliff (dark cells), from the start on the left to the goal on the right. The training returns stay noisy and worse than the greedy path's −13, because the ε-greedy behavior policy occasionally steps off the cliff; Q-learning learns the value of the greedy policy, not of the exploring one."
+def q_learning_ref(env, episodes, alpha, gamma, eps, rng, max_steps=500):
+    Q = np.zeros((env.H * env.W, 4)); rets = []
+    for _ in range(episodes):
+        s, G = env.start, 0.0
+        for _ in range(max_steps):
+            a = rng.integers(4) if rng.random() < eps else rng.choice(np.flatnonzero(Q[s] == Q[s].max()))
+            s2, r, done = env.step(s, a); G += r
+            y = r if done else r + gamma * Q[s2].max()
+            Q[s, a] += alpha * (y - Q[s, a]); s = s2
+            if done:
+                break
+        rets.append(G)
+    return Q, rets
+
+Qc, rets = q_learning_ref(cliff, 500, 0.5, 1.0, 0.1, np.random.default_rng(0))
+fig, ax = plt.subplots(1, 2, figsize=(10, 2.8), gridspec_kw={"width_ratios": [1, 1.3]})
+ax[0].plot(np.convolve(rets, np.ones(10) / 10, mode="valid")); ax[0].set_ylim(-150, 0)
+ax[0].set_xlabel("episode"); ax[0].set_ylabel("return")
+grid = np.zeros((4, 12)); grid[3, 1:11] = 1
+ax[1].imshow(grid, cmap="Greys", vmin=0, vmax=1.6)
+s, xs, ys = cliff.start, [0], [3]
+for _ in range(40):
+    s, r, done = cliff.step(s, int(np.argmax(Qc[s]))); ys.append(s // 12); xs.append(s % 12)
+    if done: break
+ax[1].plot(xs, ys, "-o", color="#3B6FB6", ms=4); ax[1].set_xticks([]); ax[1].set_yticks([])
+fig.tight_layout(); plt.show()
+```
+
+## Does It Converge? {#sec-q-convergence}
+
+### The Bellman operator is a contraction {#sec-contraction}
+
+In the tabular case, value iteration and Q-iteration provably converge, and the proof is short enough to do here. Define the *Bellman optimality operator* 𝓑 acting on Q-functions by
+
+$$
+(\mathcal{B}Q)(s, a) = r(s, a) + \gamma\sum_{s'}p(s' \mid s, a)\max_{a'}Q(s', a').
+$$
+
+For any two Q-functions Q~1~ and Q~2~ and any (s, a), the rewards cancel, and the difference of the maxima is at most the largest difference between the functions (if the max of Q~1~ is at a~1~, then max Q~1~ − max Q~2~ ≤ Q~1~(s', a~1~) − Q~2~(s', a~1~), and symmetrically). Writing $\bar{Q}(s') = \max_{a'}Q(s', a')$ for short,
+
+$$
+\begin{align}
+\big|\mathcal{B}Q_1(s, a) - \mathcal{B}Q_2(s, a)\big| &= \gamma\,\Big|\sum_{s'}p(s'|s,a)\big(\bar{Q}_1(s') - \bar{Q}_2(s')\big)\Big| \notag\\
+&\le \gamma\sum_{s'}p(s'|s,a)\,\big|\bar{Q}_1(s') - \bar{Q}_2(s')\big| \notag\\
+&\le \gamma\sum_{s'}p(s'|s,a)\,\max_{a'}\big|Q_1(s', a') - Q_2(s', a')\big| \notag\\
+&\le \gamma\,\|Q_1 - Q_2\|_\infty . \tag{3.1}
+\end{align}
+$$
+
+Taking the max over (s, a) on the left gives ‖𝓑Q~1~ − 𝓑Q~2~‖~∞~ ≤ γ‖Q~1~ − Q~2~‖~∞~, so 𝓑 is a contraction in the max norm, and by the Banach fixed-point theorem it has exactly one fixed point Q^⋆^, and iterating Q~k+1~ = 𝓑Q~k~ from anywhere converges to it geometrically, with ‖Q~k~ − Q^⋆^‖~∞~ ≤ γ^k^‖Q~0~ − Q^⋆^‖~∞~.
+
+::: {#ex-3-2-1 .exercise}
+[**Exercise 3.2.1 (Checking the contraction)**]{.theorem-title} Write `bellman_backup(Q, P, R, gamma)` for a finite MDP with P of shape (S, A, S), R of shape (S, A) and Q of shape (S, A), returning 𝓑Q. The check builds a random MDP, applies your backup to many random pairs of Q-functions, and reports the largest ratio ‖𝓑Q~1~ − 𝓑Q~2~‖~∞~/‖Q~1~ − Q~2~‖~∞~, which should never exceed γ.
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def bellman_backup(Q, P, R, gamma):
+    """(BQ)(s, a) = R(s, a) + gamma * sum_s' P(s, a, s') max_a' Q(s', a')."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def test():
+    rng = np.random.default_rng(0)
+    S, A, gamma = 6, 3, 0.8
+    P = rng.random((S, A, S)); P /= P.sum(2, keepdims=True); R = rng.normal(size=(S, A))
+    ratios = []
+    for _ in range(500):
+        Q1, Q2 = rng.normal(size=(S, A)) * 5, rng.normal(size=(S, A)) * 5
+        ratios.append(np.abs(bellman_backup(Q1, P, R, gamma) - bellman_backup(Q2, P, R, gamma)).max() / np.abs(Q1 - Q2).max())
+    Q = np.zeros((S, A))
+    for _ in range(200):
+        Q = bellman_backup(Q, P, R, gamma)
+    fixed = np.abs(bellman_backup(Q, P, R, gamma) - Q).max()
+    print(f"largest ratio {max(ratios):.4f} (gamma = {gamma});  after 200 backups the change is {fixed:.1e}")
+    return max(ratios) <= gamma + 1e-12 and fixed < 1e-12
+check("Exercise 3.2.1", test)
+```
+
+### Function approximation breaks the guarantee {#sec-deadly-triad}
+
+With a function approximator, each round of fitted Q-iteration applies 𝓑 and then *projects* the result back onto the set of functions the network can represent, by least squares, so the update is Q ← Π𝓑Q. The projection Π is a contraction too, but in the L2 norm weighted by the data distribution, not in the max norm, and the composition of two contractions in different norms needn't be a contraction in anything. So fitted Q-iteration with function approximation can diverge, and so can online Q-learning. It's worth stressing the second point, because the online update looks like gradient descent on the squared error, but it isn't, since the target y = r + γ max Q~ϕ~(s', a') depends on ϕ too, and we don't differentiate through it. There's no objective that this update is descending.
+
+Here's the smallest example I know of where it actually happens (a version of the classic one from Tsitsiklis and Van Roy, 1997). Two states, s~1~ and s~2~, with a single feature each, 1 and 2, so the approximate value is V(s~1~) = w and V(s~2~) = 2w. All rewards are zero, so the true values are zero, and w = 0 represents them exactly. The only transition in our dataset goes from s~1~ to s~2~. Fitting w to the target γV(s~2~) = 2γw~old~ by least squares on the one data point gives w = 2γw~old~, so as soon as γ > ½ the weight grows without bound, even though the function class contains the exact answer. The problem is that the data never shows what happens *from* s~2~, so nothing ever corrects the overly large value there, and the bootstrapped target keeps feeding it back. This combination of function approximation, bootstrapping and off-policy data is sometimes called the *deadly triad*, and real methods rely on a pile of tricks to keep it under control.
+
+```{python}
+#| fig-cap: "Fitted value iteration on the two-state example, with features 1 and 2 and the only transition from s₁ to s₂, for several discounts. The true values are all zero and the function class contains them, yet for γ > 1/2 the weight grows exponentially."
+fig, ax = plt.subplots(figsize=(6, 3.2))
+for gamma in [0.3, 0.5, 0.6, 0.9]:
+    w, ws = 1.0, [1.0]
+    for _ in range(20):
+        w = 2 * gamma * w; ws.append(w)
+    ax.semilogy(ws, label=f"γ = {gamma}")
+ax.set_xlabel("iteration"); ax.set_ylabel("|w|"); ax.legend(fontsize=8)
+fig.tight_layout(); plt.show()
+```
+
+## Deep Q-Networks {#sec-dqn}
+
+### Replay buffers and target networks {#sec-replay}
+
+Online Q-learning with a neural network has two more practical problems on top of the theory. Consecutive transitions are strongly correlated (the frames of a game a moment apart look almost identical), which a network trained by stochastic gradient descent really doesn't like, since it overfits to whatever it's seen recently. And the target moves with every gradient step, so the network is chasing its own tail. The *DQN* algorithm of Mnih and colleagues (2013, 2015), which learned to play dozens of Atari games from pixels, fixed both with two simple ideas.
+
+A *replay buffer* stores the last million or so transitions, and every gradient step uses a random minibatch drawn from it, which breaks up the correlations (and reuses each transition many times, which helps sample efficiency). A *target network* Q~ϕ'~ is a lagged copy of the Q-network used only to compute targets, so the targets stay fixed for a while and each stretch of training is a well-defined regression problem. Put together, the algorithm is
+
+1. take an action with ε-greedy exploration and add the transition (s, a, s', r) to the buffer,
+2. sample a minibatch {(s~j~, a~j~, s'~j~, r~j~)} from the buffer,
+3. compute targets y~j~ = r~j~ + γ max~a'~ Q~ϕ'~(s'~j~, a') with the *target* network,
+4. take a gradient step on Σ~j~(Q~ϕ~(s~j~, a~j~) − y~j~)², and every N steps copy ϕ' ← ϕ.
+
+A popular alternative to copying every N steps is to let the target network trail behind continuously, ϕ' ← τϕ + (1 − τ)ϕ' after every step with τ around 0.005 (Polyak averaging). The squared loss is also often replaced by the Huber loss, which is quadratic for small errors and linear for big ones, so that a few huge errors don't produce huge gradients, and gradient norms are often clipped for the same reason.
+
+### Overestimation and double Q-learning {#sec-double-q}
+
+If you look at the Q-values a DQN learns, they're often far bigger than the returns it actually gets, which comes down to the max in the target. The target uses max~a'~ Q~ϕ'~(s', a'), and the Q-values are noisy estimates, Q~ϕ'~(s', a') = Q(s', a') + ε~a'~. The max of noisy estimates is biased upward, since by Jensen's inequality (the max is a convex function)
+
+$$
+\mathbb{E}\Big[\max_{a'}\big(Q(s', a') + \epsilon_{a'}\big)\Big] \ge \max_{a'}\mathbb{E}\big[Q(s', a') + \epsilon_{a'}\big] = \max_{a'}Q(s', a'),
+$$
+
+and the bias grows with the number of actions and with the noise. The deeper problem is that the same noisy function is used both to *pick* the best action and to *evaluate* it, so whichever action happens to have positive noise gets picked and its noise gets counted. *Double Q-learning* (van Hasselt, 2010, and for DQN, van Hasselt, Guez and Silver, 2016) decorrelates the two by picking with one network and evaluating with another,
+
+$$
+y = r + \gamma\, Q_{\phi'}\Big(s', \arg\max_{a'}Q_\phi(s', a')\Big),
+$$
+
+using the current network to choose and the target network, which conveniently already exists, to evaluate. If the two networks' errors are independent, the evaluation of the chosen action is unbiased, and while they're not fully independent in practice, it's enough to cut the overestimation a lot. Two more tricks are standard. *n-step returns* use y = Σ~k<n~γ^k^r~t+k~ + γ^n^ max Q(s~t+n~, ·), which propagates rewards faster and reduces the reliance on a biased Q-function early on, at the cost of being correct only on-policy (it's usually fine for small n). And for continuous control, *clipped double Q* (from TD3, @sec-sac) takes the minimum of two independent critics.
+
+::: {#ex-3-3-1 .exercise}
+[**Exercise 3.3.1 (Measuring overestimation)**]{.theorem-title} Suppose the true Q-values at the next state are all zero, and our two networks give independent noisy estimates Q~ϕ~ = ε and Q~ϕ'~ = ε' with standard normal noise. Write `max_target(q_online, q_target)` and `double_target(q_online, q_target)`, which take arrays of shape (n, A) (one row per sample) and return the n targets max~a~ q~target~ and q~target~ at argmax~a~ q~online~ (with r = 0 and γ = 1). The check measures the average of each target, whose true value is zero, for several numbers of actions.
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def max_target(q_online, q_target):
+    """Standard target: max over actions of the target network."""
+    # your code here
+    raise NotImplementedError
+
+def double_target(q_online, q_target):
+    """Double Q target: target network evaluated at the online network's argmax."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def test():
+    rng = np.random.default_rng(0)
+    rows = []
+    for A in [2, 5, 20]:
+        qo, qt = rng.normal(size=(100000, A)), rng.normal(size=(100000, A))
+        rows.append((A, np.mean(max_target(qo, qt)), np.mean(double_target(qo, qt))))
+    for A, m, d in rows:
+        print(f"{A:3d} actions: max target {m:+.3f},  double target {d:+.3f}")
+    return all(m > 0.5 and abs(d) < 0.02 for _, m, d in rows) and rows[2][1] > rows[0][1]
+check("Exercise 3.3.1", test)
+```
+
+```{python}
+#| fig-cap: "Q-learning on a simple chain where every action has zero true value but the rewards are noisy (standard deviation 1), tracking the learned value of the start state over training, for the standard max target (blue) and the double Q target (orange), with 10 actions per state. The standard target keeps drifting upward, far above the true value of zero, while the double target stays much closer to it."
+def noisy_chain(double, steps=4000, n_states=5, A=10, gamma=0.9, alpha=0.1, seed=0):
+    rng = np.random.default_rng(seed)
+    QA, QB = np.zeros((n_states, A)), np.zeros((n_states, A)); trace = []
+    for k in range(steps):
+        s = k % n_states; a = rng.integers(A); r = rng.normal(); s2 = (s + 1) % n_states
+        if double:                                     # van Hasselt's tabular double Q-learning
+            if rng.random() < 0.5:
+                QA[s, a] += alpha * (r + gamma * QB[s2, QA[s2].argmax()] - QA[s, a])
+            else:
+                QB[s, a] += alpha * (r + gamma * QA[s2, QB[s2].argmax()] - QB[s, a])
+        else:
+            QA[s, a] += alpha * (r + gamma * QA[s2].max() - QA[s, a])
+        trace.append(QA[0].max())
+    return np.array(trace)
+
+fig, ax = plt.subplots(figsize=(6.5, 3.2))
+ax.plot(np.mean([noisy_chain(False, seed=k) for k in range(5)], 0), label="max target")
+ax.plot(np.mean([noisy_chain(True, seed=k) for k in range(5)], 0), label="double Q")
+ax.axhline(0, color="k", lw=0.6); ax.set_xlabel("update"); ax.set_ylabel("estimated max Q at the start state"); ax.legend(fontsize=8)
+fig.tight_layout(); plt.show()
+```
+
+## Continuous Actions And Soft Actor-Critic {#sec-sac}
+
+### The max problem {#sec-continuous-max}
+
+Q-learning needs max~a~ Q(s, a) for every target and every action choice, which is trivial for a handful of discrete actions and a real problem when the action is a vector of joint torques. The options are to approximate the max by sampling a bunch of actions and keeping the best (or refining with the cross-entropy method), to use a Q-function whose maximum is easy to find (normalized advantage functions make Q quadratic in a), or, the most common, to *learn* an approximate maximizer. DDPG (Lillicrap and colleagues, 2016) trains a deterministic actor μ~θ~(s) to maximize the critic, by following the chain rule through the critic,
+
+$$
+\nabla_\theta\, Q_\phi\big(s, \mu_\theta(s)\big) = \frac{\partial \mu_\theta(s)}{\partial\theta}^{\!\top}\nabla_a Q_\phi(s, a)\Big|_{a=\mu_\theta(s)},
+$$
+
+and uses y = r + γQ~ϕ'~(s', μ~θ'~(s')) as the target. TD3 (Fujimoto and colleagues, 2018) added three fixes that made it much more reliable: clipped double Q (two critics, use the minimum of their targets), target policy smoothing (add a little noise to μ~θ'~(s') in the target, so the critic can't exploit sharp peaks), and delayed actor updates.
+
+### Maximum entropy RL {#sec-max-ent}
+
+Soft actor-critic (SAC, Haarnoja and colleagues, 2018) is the other standard continuous-control method, and it changes the objective itself, by adding a bonus for the *entropy* of the policy,
+
+$$
+J(\pi) = \mathbb{E}_{\tau\sim\pi}\Big[\sum_t\gamma^t\Big(r(s_t, a_t) + \alpha\,\mathcal{H}\big(\pi(\cdot \mid s_t)\big)\Big)\Big],
+$$
+
+with the entropy $\mathcal{H}(\pi(\cdot|s)) = \mathbb{E}_{a\sim\pi}[-\log\pi(a|s)]$, where the temperature α trades reward against randomness. Why would we want that? It keeps the policy exploring, it makes the policy robust (it learns all the good ways of doing a task rather than committing to one), and it makes the optimization better behaved. There's also a nice connection to the KL-regularized objectives in @sec-llm-rl, which have exactly the same structure with a reference policy in place of the uniform one.
+
+What does the best policy look like for this objective? Take one state and a fixed Q-function over a finite set of actions, and maximize E~a∼π~[Q(s, a)] + α𝓗(π) over distributions π. With a Lagrange multiplier for Σ~a~π(a) = 1, setting the derivative with respect to π(a) to zero gives Q(s, a) − α log π(a) − α − λ = 0, so π(a) ∝ exp(Q(s, a)/α), a Boltzmann distribution. Plugging it back in, the optimal value of the objective is
+
+$$
+\begin{align}
+V(s) &= \sum_a\pi(a|s)\big(Q(s, a) - \alpha\log\pi(a|s)\big) \notag\\
+&= \sum_a\pi(a|s)\Big(Q(s, a) - Q(s, a) + \alpha\log\sum_{b}e^{Q(s, b)/\alpha}\Big) \notag\\
+&= \alpha\log\sum_{a}\exp\big(Q(s, a)/\alpha\big) , \tag{3.2}
+\end{align}
+$$
+
+the "soft maximum" of the Q-values, which tends to the ordinary max as α → 0. So soft Q-learning is ordinary Q-learning with the max replaced by a soft max, and the soft Bellman backup is
+
+$$
+Q(s, a) \leftarrow r(s, a) + \gamma\,\mathbb{E}_{s'}\Big[\mathbb{E}_{a'\sim\pi(\cdot|s')}\big[Q(s', a') - \alpha\log\pi(a' \mid s')\big]\Big].
+$$
+
+::: {#ex-3-4-1 .exercise}
+[**Exercise 3.4.1 (The soft optimal policy)**]{.theorem-title} Write `soft_policy(q, alpha)`, which returns the Boltzmann probabilities exp(q/α)/Σ exp(q/α) for a vector of Q-values (computed stably, by subtracting the max first), and `soft_value(q, alpha)`, which returns α log Σ exp(q/α), also stably. The check confirms the identity (3.2), V = E~π~[Q] + α𝓗(π), and that the soft value tends to the max as α → 0 and to the mean plus α log A as α grows.
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def soft_policy(q, alpha):
+    """Boltzmann policy over a vector of Q-values with temperature alpha."""
+    # your code here
+    raise NotImplementedError
+
+def soft_value(q, alpha):
+    """alpha * log sum exp(q / alpha), computed stably."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def test():
+    q = np.array([1.0, 2.5, 2.4, -3.0, 0.0])
+    ok = True
+    for alpha in [0.05, 0.5, 2.0]:
+        p = np.asarray(soft_policy(q, alpha), float)
+        V = soft_value(q, alpha)
+        ident = np.sum(p * q) - alpha * np.sum(p * np.log(p + 1e-300))
+        print(f"alpha = {alpha}: V = {V:.4f},  E[Q] + alpha H = {ident:.4f},  policy {np.round(p, 3)}")
+        ok = ok and abs(V - ident) < 1e-9 and abs(p.sum() - 1) < 1e-12
+    tiny, big = soft_value(q, 1e-3), soft_value(q * 1000, 1.0)
+    return ok and abs(tiny - 2.5) < 0.01 and np.isfinite(big)
+check("Exercise 3.4.1", test)
+```
+
+```{python}
+#| fig-cap: "The soft optimal policy π(a) ∝ exp(Q(a)/α) over five actions with Q-values 1, 2.5, 2.4, −3 and 0, for temperatures α = 0.1, 0.5 and 2 (light to dark). At low temperature nearly all the probability goes to the two best actions, weighted towards the better one, and at higher temperatures it spreads over all the reasonable actions."
+q_demo = np.array([1.0, 2.5, 2.4, -3.0, 0.0])
+fig, ax = plt.subplots(figsize=(6, 3))
+for k, alpha in enumerate([0.1, 0.5, 2.0]):
+    z = q_demo / alpha; p = np.exp(z - z.max()); p /= p.sum()
+    ax.bar(np.arange(5) + (k - 1) * 0.27, p, width=0.27, color=plt.cm.Blues(0.4 + 0.25 * k), label=f"α = {alpha}")
+ax.set_xticks(range(5)); ax.set_xlabel("action"); ax.set_ylabel("probability"); ax.legend(fontsize=8)
+fig.tight_layout(); plt.show()
+```
+
+### Soft actor-critic {#sec-sac-algorithm}
+
+With continuous actions we can't compute the soft max over actions, so SAC learns a policy network instead, a Gaussian whose mean and log standard deviation come from a network, with the sample squashed through tanh to keep actions in a box. The critic is trained on the soft backup with the policy's own samples, and the actor is trained to minimize the KL divergence to the Boltzmann distribution exp(Q/α), which works out to maximizing $\mathbb{E}_{a\sim\pi_\theta}[Q_\phi(s, a) - \alpha\log\pi_\theta(a \mid s)]$.
+
+That expectation is over the policy's own actions, so we need its gradient with respect to θ. We could use the score function estimator from @sec-log-derivative, but here we can do much better, because Q~ϕ~ is a differentiable function of a. The *reparameterization trick* writes the sample as a deterministic function of the parameters and some parameter-free noise, a = μ~θ~(s) + σ~θ~(s)ε with ε ~ N(0, I), so that
+
+$$
+\nabla_\theta\,\mathbb{E}_{a\sim\pi_\theta}\big[Q(s, a)\big] = \mathbb{E}_{\epsilon\sim\mathcal{N}(0, I)}\Big[\nabla_\theta\, Q\big(s, \mu_\theta(s) + \sigma_\theta(s)\epsilon\big)\Big],
+$$
+
+and the gradient flows through Q into the policy, the same way it did in DDPG. This uses the *shape* of Q, its slope, rather than only its values at sampled points, so it typically has far less variance than the score function estimator. A few more details complete the algorithm. The tanh squashing changes the density, so log π~θ~(a | s) picks up a correction −Σ~i~ log(1 − tanh²(u~i~)) from the change of variables, where u is the pre-squash sample. SAC uses clipped double Q, two critics with the min in the target. And instead of fixing α, it's usually *tuned automatically* by treating the entropy as a constraint, E[𝓗(π)] ≥ 𝓗~target~ (with 𝓗~target~ = −dim(𝒜) as a default), and doing gradient descent on the dual variable, which raises α when the policy is less random than the target and lowers it otherwise.
+
+::: {#ex-3-4-2 .exercise}
+[**Exercise 3.4.2 (Reparameterization versus the score function)**]{.theorem-title} For a one-dimensional policy a = μ + σε and the "critic" Q(a) = −(a − 1)² + sin(2a), write `reparam_grad(mu, sigma, n, rng)` and `score_grad_q(mu, sigma, n, rng)`, which both estimate d/dμ E[Q(a)] from n samples, the first by averaging Q'(μ + σε) and the second by averaging Q(a)(a − μ)/σ². Use Q'(a) = −2(a − 1) + 2 cos(2a). The check confirms that both agree on average and compares their standard deviations. (Try adding 100 to Q in your score function estimate and see what happens to its spread, while the reparameterized estimate doesn't change at all.)
+
+:::
+
+```{python}
+#| classes: lc-exercise
+def reparam_grad(mu, sigma, n, rng):
+    """Reparameterized estimate of d/dmu E[Q(mu + sigma eps)]."""
+    # your code here
+    raise NotImplementedError
+
+def score_grad_q(mu, sigma, n, rng):
+    """Score-function estimate of the same derivative."""
+    # your code here
+    raise NotImplementedError
+```
+
+```{python}
+#| classes: lc-check
+def test():
+    rng = np.random.default_rng(0)
+    mu, sigma = 0.3, 0.6
+    rp = np.array([reparam_grad(mu, sigma, 16, rng) for _ in range(3000)])
+    sf = np.array([score_grad_q(mu, sigma, 16, rng) for _ in range(3000)])
+    exact = -2 * (mu - 1) + 2 * np.cos(2 * mu) * np.exp(-2 * sigma ** 2)     # E[cos(2a)] = cos(2 mu) e^{-2 sigma^2}
+    print(f"exact {exact:.3f};  reparameterized {rp.mean():.3f} ± {rp.std():.3f};  score function {sf.mean():.3f} ± {sf.std():.3f}")
+    return abs(rp.mean() - exact) < 0.05 and abs(sf.mean() - exact) < 0.25 and rp.std() < 0.6 * sf.std()
+check("Exercise 3.4.2", test)
+```
+
+So by the end of this chapter we have a pretty complete toolbox for learning from rewards, with on-policy methods built on policy gradients and off-policy methods built on Q-functions. In the next chapter we'll put those tools to work on what has become one of the most important applications of reinforcement learning, training large language models.

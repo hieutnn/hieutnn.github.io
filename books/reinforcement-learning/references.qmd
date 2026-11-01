@@ -1,0 +1,69 @@
+# References {.unnumbered}
+
+**Books and surveys**
+
+- R. S. Sutton and A. G. Barto, [*Reinforcement Learning: An Introduction*](http://incompleteideas.net/book/the-book-2nd.html), 2nd edition, MIT Press, 2018.
+- S. Levine, A. Kumar, G. Tucker and J. Fu, Offline reinforcement learning: tutorial, review, and perspectives on open problems, arXiv:2005.01643, 2020.
+
+**Imitation learning (Chapter 1)**
+
+- D. A. Pomerleau, ALVINN: an autonomous land vehicle in a neural network, *NeurIPS*, 1989.
+- S. Ross, G. Gordon and D. Bagnell, A reduction of imitation learning and structured prediction to no-regret online learning, *AISTATS*, 2011.
+- M. Bojarski et al., End to end learning for self-driving cars, arXiv:1604.07316, 2016.
+- P. de Haan, D. Jayaraman and S. Levine, Causal confusion in imitation learning, *NeurIPS*, 2019.
+- Y. Lipman, R. T. Q. Chen, H. Ben-Hamu, M. Nickel and M. Le, Flow matching for generative modeling, *ICLR*, 2023.
+- C. Chi et al., Diffusion policy: visuomotor policy learning via action diffusion, *RSS*, 2023.
+- D. Shah, A. Sridhar, A. Bhorkar, N. Hirose and S. Levine, GNM: a general navigation model to drive any robot, *ICRA*, 2023.
+
+**Policy gradients (Chapter 2)**
+
+- R. J. Williams, Simple statistical gradient-following algorithms for connectionist reinforcement learning, *Machine Learning* 8, 229–256, 1992.
+- S. Kakade, A natural policy gradient, *NeurIPS*, 2001.
+- S. Kakade and J. Langford, Approximately optimal approximate reinforcement learning, *ICML*, 2002.
+- J. Schulman, S. Levine, P. Moritz, M. Jordan and P. Abbeel, Trust region policy optimization, *ICML*, 2015.
+- J. Schulman, P. Moritz, S. Levine, M. Jordan and P. Abbeel, High-dimensional continuous control using generalized advantage estimation, *ICLR*, 2016.
+- J. Schulman, F. Wolski, P. Dhariwal, A. Radford and O. Klimov, Proximal policy optimization algorithms, arXiv:1707.06347, 2017.
+
+**Value-based methods (Chapter 3)**
+
+- C. J. C. H. Watkins and P. Dayan, Q-learning, *Machine Learning* 8, 279–292, 1992.
+- J. N. Tsitsiklis and B. Van Roy, An analysis of temporal-difference learning with function approximation, *IEEE Transactions on Automatic Control* 42(5), 674–690, 1997.
+- V. Mnih et al., Human-level control through deep reinforcement learning, *Nature* 518, 529–533, 2015.
+- H. van Hasselt, Double Q-learning, *NeurIPS*, 2010; H. van Hasselt, A. Guez and D. Silver, Deep reinforcement learning with double Q-learning, *AAAI*, 2016.
+- T. P. Lillicrap et al., Continuous control with deep reinforcement learning, *ICLR*, 2016.
+- S. Fujimoto, H. van Hoof and D. Meger, Addressing function approximation error in actor-critic methods, *ICML*, 2018.
+- T. Haarnoja, A. Zhou, P. Abbeel and S. Levine, Soft actor-critic: off-policy maximum entropy deep reinforcement learning with a stochastic actor, *ICML*, 2018.
+
+**Language models (Chapter 4)**
+
+- R. A. Bradley and M. E. Terry, Rank analysis of incomplete block designs, *Biometrika* 39, 324–345, 1952.
+- J. Ho and S. Ermon, Generative adversarial imitation learning, *NeurIPS*, 2016.
+- P. Christiano et al., Deep reinforcement learning from human preferences, *NeurIPS*, 2017.
+- L. Ouyang et al., Training language models to follow instructions with human feedback, *NeurIPS*, 2022.
+- R. Rafailov et al., Direct preference optimization: your language model is secretly a reward model, *NeurIPS*, 2023.
+- Z. Shao et al., DeepSeekMath: pushing the limits of mathematical reasoning in open language models, arXiv:2402.03300, 2024 (GRPO).
+- L. Gao, J. Schulman and J. Hilton, Scaling laws for reward model overoptimization, *ICML*, 2023.
+- J. Schulman, Approximating KL divergence, blog note, 2020.
+
+**Offline RL (Chapter 5)**
+
+- X. B. Peng, A. Kumar, G. Zhang and S. Levine, Advantage-weighted regression, arXiv:1910.00177, 2019.
+- Y. Wu, G. Tucker and O. Nachum, Behavior regularized offline reinforcement learning, arXiv:1911.11361, 2019.
+- A. Nair, A. Gupta, M. Dalal and S. Levine, AWAC: accelerating online reinforcement learning with offline datasets, arXiv:2006.09359, 2020.
+- A. Kumar, A. Zhou, G. Tucker and S. Levine, Conservative Q-learning for offline reinforcement learning, *NeurIPS*, 2020.
+- S. Fujimoto and S. S. Gu, A minimalist approach to offline reinforcement learning, *NeurIPS*, 2021.
+- I. Kostrikov, A. Nair and S. Levine, Offline reinforcement learning with implicit Q-learning, *ICLR*, 2022.
+- T. Yu et al., MOPO: model-based offline policy optimization, *NeurIPS*, 2020; R. Kidambi et al., MOReL, *NeurIPS*, 2020; T. Yu et al., COMBO, *NeurIPS*, 2021.
+- P. J. Ball, L. Smith, I. Kostrikov and S. Levine, Efficient online reinforcement learning with offline data, *ICML*, 2023.
+- S. Park, Q. Li and S. Levine, Flow Q-learning, *ICML*, 2025.
+
+**Exploration and models (Chapter 6)**
+
+- T. L. Lai and H. Robbins, Asymptotically efficient adaptive allocation rules, *Advances in Applied Mathematics* 6, 4–22, 1985.
+- P. Auer, N. Cesa-Bianchi and P. Fischer, Finite-time analysis of the multiarmed bandit problem, *Machine Learning* 47, 235–256, 2002.
+- W. R. Thompson, On the likelihood that one unknown probability exceeds another in view of the evidence of two samples, *Biometrika* 25, 285–294, 1933.
+- A. L. Strehl and M. L. Littman, An analysis of model-based interval estimation for Markov decision processes, *Journal of Computer and System Sciences* 74, 1309–1331, 2008.
+- M. G. Bellemare et al., Unifying count-based exploration and intrinsic motivation, *NeurIPS*, 2016.
+- Y. Burda, H. Edwards, A. Storkey and O. Klimov, Exploration by random network distillation, *ICLR*, 2019.
+- R. S. Sutton, Integrated architectures for learning, planning, and reacting based on approximating dynamic programming, *ICML*, 1990.
+- M. Janner, J. Fu, M. Zhang and S. Levine, When to trust your model: model-based policy optimization, *NeurIPS*, 2019.

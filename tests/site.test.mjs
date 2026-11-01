@@ -437,7 +437,7 @@ test('notes: each description sits under its title, and each title opens its own
     const h = el.querySelector('h2').getBoundingClientRect(), d = el.querySelector('p:not(.meta)').getBoundingClientRect();
     return { title: el.querySelector('h2').textContent.trim(), href: el.querySelector('h2 a').getAttribute('href'), below: d.top >= h.bottom - 1, left: Math.abs(d.left - h.left) < 2 };
   }));
-  assert.equal(entries.length, 9);
+  assert.equal(entries.length, 10);
   for (const e of entries) {
     assert.ok(e.below && e.left, `${e.title}: the description should start under the title`);
     const res = await page.goto(BASE + e.href);

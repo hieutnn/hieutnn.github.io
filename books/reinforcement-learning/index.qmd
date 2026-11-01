@@ -1,0 +1,23 @@
+# Preface {.unnumbered}
+
+These are my notes on deep reinforcement learning, which is the part of machine learning that's about making decisions, learning what to do from rewards rather than from being told the right answer. The field has gone through a few lives in the last decade, from playing Atari games from pixels, to robots learning to walk and grasp, to the post-training of large language models (which is where a lot of the excitement is right now), and the notes try to cover the ideas that run through all of them rather than any one application.
+
+The book has six chapters. [Chapter 1](01-reinforcement-learning.html) starts from imitation learning, shows why simply copying an expert breaks down, and sets up Markov decision processes, value functions and dynamic programming. [Chapter 2](02-policy-gradients.html) derives the policy gradient and follows it through baselines, actor-critic methods, generalized advantage estimation, natural gradients and PPO. [Chapter 3](03-q-learning.html) is about value-based methods, from fitted Q-iteration and DQN to soft actor-critic. [Chapter 4](04-llm-rl.html) puts all of that to work on language models, with reward models, RLHF, DPO, GRPO and verifiable rewards. [Chapter 5](05-offline-rl.html) asks how to learn from a fixed dataset without any interaction, and [Chapter 6](06-online-rl.html) goes back to online learning to look at exploration, model-based RL and how to use prior data. The chapters build on each other, so reading them in order is the easiest way, though Chapters 4 to 6 only really depend on the first three.
+
+I'm assuming you know some probability, calculus and linear algebra, and that you've seen the basics of machine learning (gradient descent, neural networks, maximum likelihood), but not that you've seen any reinforcement learning before. Every derivation is written out in full, since in my experience that's where the understanding actually happens, and every section has small programs you can run and change, so you can see each idea working (or failing) on a problem small enough to understand completely.
+
+::: {.callout-tip}
+## Exercises
+
+Programming exercises show up at the end of the subsections they practise, numbered by subsection. Each one has a cell for your code, which starts as a function whose body just raises `NotImplementedError`, followed by a check cell. Press *Edit* on the exercise cell, replace the `raise` line with your own code, press *Run*, and then run the check below it. The checks print what they find and never stop the page, so *Run all* works whether or not you've done any exercises yet. The longer homework assignments, which use PyTorch and real environments, are Jupyter notebooks on the [course page](../).
+
+:::
+
+::: {.callout-note}
+## Running the code in these notes
+
+Every Python cell in this book was run when the page was built, so the output is already there to read. Each cell also has a *Run* button. The first time you press one, the page downloads Python together with NumPy and Matplotlib (about 25 MB, which your browser then keeps) and runs the code right in the page, so nothing needs installing. You can edit any cell and run it again, and your output replaces the printed one. Some of the training demonstrations take a few seconds in the browser.
+
+Python in the browser is slower than on a laptop. To run the code on your own computer instead, download `start_kernel.py` and `requirements.txt` from the [course page](../), install the packages with `pip install -r requirements.txt`, and run `python start_kernel.py`. It opens this book connected to Python on your machine.
+
+:::

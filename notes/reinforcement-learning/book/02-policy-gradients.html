@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.20">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>2&nbsp; Policy Gradients – Reinforcement Learning</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./03-q-learning.html" rel="next">
+<link href="./01-reinforcement-learning.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-da0f4d964b336c7357bd1e6e7fe8ee30.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-42a672b7a9700d1436569573ce3dcc0e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/quarto-contrib/livecells-0.2.0/livecells.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script>window.LIVECELLS_CONFIG = {"server": "http://127.0.0.1:8888", "kernelName": "python3", "pyodide": "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/", "packages": ["numpy", "matplotlib"]};</script>
+  <script defer="" src="mathjax/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./02-policy-gradients.html"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Policy Gradients</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto"><div class="quarto-sidebar-header"><div class="sidebar-header-item">
+<p><a href="../">← Course page</a></p>
+</div></div>
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">Reinforcement Learning</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-reinforcement-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Reinforcement Learning</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-policy-gradients.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Policy Gradients</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-q-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Q Learning</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-llm-rl.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">LLM Reinforcement Learning</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-offline-rl.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Offline RL</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-online-rl.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Online RL</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active" data-toc-expanded="1">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#sec-pg-derivation" id="toc-sec-pg-derivation" class="nav-link active" data-scroll-target="#sec-pg-derivation"><span class="header-section-number">2.1</span> The Policy Gradient</a>
+  <ul class="collapse">
+  <li><a href="#sec-log-derivative" id="toc-sec-log-derivative" class="nav-link" data-scroll-target="#sec-log-derivative"><span class="header-section-number">2.1.1</span> The log-derivative trick</a></li>
+  <li><a href="#sec-pg-intuition" id="toc-sec-pg-intuition" class="nav-link" data-scroll-target="#sec-pg-intuition"><span class="header-section-number">2.1.2</span> What the gradient is doing</a></li>
+  </ul></li>
+  <li><a href="#sec-variance-reduction" id="toc-sec-variance-reduction" class="nav-link" data-scroll-target="#sec-variance-reduction"><span class="header-section-number">2.2</span> Reducing Variance</a>
+  <ul class="collapse">
+  <li><a href="#sec-reward-to-go" id="toc-sec-reward-to-go" class="nav-link" data-scroll-target="#sec-reward-to-go"><span class="header-section-number">2.2.1</span> Causality and reward-to-go</a></li>
+  <li><a href="#sec-baselines" id="toc-sec-baselines" class="nav-link" data-scroll-target="#sec-baselines"><span class="header-section-number">2.2.2</span> Baselines</a></li>
+  </ul></li>
+  <li><a href="#sec-actor-critic" id="toc-sec-actor-critic" class="nav-link" data-scroll-target="#sec-actor-critic"><span class="header-section-number">2.3</span> Actor-Critic</a>
+  <ul class="collapse">
+  <li><a href="#sec-critic-fitting" id="toc-sec-critic-fitting" class="nav-link" data-scroll-target="#sec-critic-fitting"><span class="header-section-number">2.3.1</span> Fitting a value function</a></li>
+  <li><a href="#sec-gae" id="toc-sec-gae" class="nav-link" data-scroll-target="#sec-gae"><span class="header-section-number">2.3.2</span> Generalized advantage estimation</a></li>
+  </ul></li>
+  <li><a href="#sec-ppo" id="toc-sec-ppo" class="nav-link" data-scroll-target="#sec-ppo"><span class="header-section-number">2.4</span> Trust Regions And PPO</a>
+  <ul class="collapse">
+  <li><a href="#sec-step-size" id="toc-sec-step-size" class="nav-link" data-scroll-target="#sec-step-size"><span class="header-section-number">2.4.1</span> How big a step?</a></li>
+  <li><a href="#sec-performance-difference" id="toc-sec-performance-difference" class="nav-link" data-scroll-target="#sec-performance-difference"><span class="header-section-number">2.4.2</span> Policy improvement as an optimization problem</a></li>
+  <li><a href="#sec-natural-gradient" id="toc-sec-natural-gradient" class="nav-link" data-scroll-target="#sec-natural-gradient"><span class="header-section-number">2.4.3</span> Natural gradients and TRPO</a></li>
+  <li><a href="#sec-ppo-clip" id="toc-sec-ppo-clip" class="nav-link" data-scroll-target="#sec-ppo-clip"><span class="header-section-number">2.4.4</span> Proximal policy optimization</a></li>
+  </ul></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span id="sec-policy-gradients" class="quarto-section-identifier"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Policy Gradients</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Since the objective in reinforcement learning is an expectation of total reward over trajectories and the policy has parameters θ, the most direct thing we could possibly do is compute the gradient of the objective with respect to θ and walk uphill. That’s what policy gradient methods do. It sounds almost too simple, and the catch is that we don’t know the dynamics of the environment, so we can’t differentiate through them, but it turns out we don’t need to, which is the first nice result of this chapter. The second half of the chapter is about making the gradient estimate usable in practice, first by reducing its variance (baselines, critics, generalized advantage estimation) and then by taking steps that don’t wreck the policy (trust regions, natural gradients and PPO), and PPO in particular is the algorithm that later turns out to be the workhorse for training language models in <a href="04-llm-rl.html" class="quarto-xref"><span>Chapter 4</span></a>.</p>
+<div id="6f14f07f" class="cell lc-autorun" data-execution_count="1">
+<details class="code-fold">
+<summary>Setup: imports, the check helper and a vectorized corridor environment</summary>
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># [Setup] Run once. Imports, the check helper, and a small corridor MDP that runs many episodes at once.</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> check(name, test):</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Run test(), which returns True or False, and report the result without ever raising."""</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> test()</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">NotImplementedError</span>:</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: not attempted yet"</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> err:</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: your code raised </span><span class="sc">{</span><span class="bu">type</span>(err)<span class="sc">.</span><span class="va">__name__</span><span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>err<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: "</span> <span class="op">+</span> (<span class="st">"passed"</span> <span class="cf">if</span> ok <span class="cf">else</span> <span class="st">"not yet. Something is off, see the output above."</span>))</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>L_COR, T_COR <span class="op">=</span> <span class="dv">8</span>, <span class="dv">30</span>          <span class="co"># corridor cells 0..7, episodes of at most 30 steps</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> softmax(z):</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> z <span class="op">-</span> z.<span class="bu">max</span>(<span class="op">-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)<span class="op">;</span> e <span class="op">=</span> np.exp(z)</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> e <span class="op">/</span> e.<span class="bu">sum</span>(<span class="op">-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> corridor_rollouts(theta, n, rng, T<span class="op">=</span>T_COR):</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Run n episodes of a tabular softmax policy (logits theta[s, a], a = 0 left, 1 right) in the corridor.</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="co">    Start in cell 0; each move slips the other way with probability 0.1; reaching cell 7 gives +1 and ends the</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="co">    episode, every other step costs 0.1. Returns states, actions, rewards (n, T) and alive (n, T), where</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="co">    alive[i, t] says step t happened."""</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.zeros(n, <span class="bu">int</span>)<span class="op">;</span> alive_now <span class="op">=</span> np.ones(n, <span class="bu">bool</span>)</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> np.zeros((n, T), <span class="bu">int</span>)<span class="op">;</span> A <span class="op">=</span> np.zeros((n, T), <span class="bu">int</span>)<span class="op">;</span> R <span class="op">=</span> np.zeros((n, T))<span class="op">;</span> alive <span class="op">=</span> np.zeros((n, T), <span class="bu">bool</span>)</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(T):</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> softmax(theta[s])</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>        a <span class="op">=</span> (rng.random(n) <span class="op">&lt;</span> p[:, <span class="dv">1</span>]).astype(<span class="bu">int</span>)</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>        move <span class="op">=</span> np.where(rng.random(n) <span class="op">&lt;</span> <span class="fl">0.1</span>, <span class="dv">1</span> <span class="op">-</span> a, a) <span class="op">*</span> <span class="dv">2</span> <span class="op">-</span> <span class="dv">1</span></span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>        s_next <span class="op">=</span> np.clip(s <span class="op">+</span> move, <span class="dv">0</span>, L_COR <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> np.where(s_next <span class="op">==</span> L_COR <span class="op">-</span> <span class="dv">1</span>, <span class="fl">1.0</span>, <span class="op">-</span><span class="fl">0.1</span>)</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>        S[:, t], A[:, t], R[:, t], alive[:, t] <span class="op">=</span> s, a, r <span class="op">*</span> alive_now, alive_now</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>        alive_now <span class="op">=</span> alive_now <span class="op">&amp;</span> (s_next <span class="op">!=</span> L_COR <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> s_next</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> S, A, R, alive</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> grad_log_pi(theta, S, A):</span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""d log pi(a|s) / d theta for every step: an array (n, T, L, 2), nonzero only in row s."""</span></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> softmax(theta[S])                            <span class="co"># (n, T, 2)</span></span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> np.zeros(S.shape <span class="op">+</span> theta.shape)</span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>    onehot <span class="op">=</span> np.eye(<span class="dv">2</span>)[A]</span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>    idx_n, idx_t <span class="op">=</span> np.indices(S.shape)</span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a>    g[idx_n, idx_t, S] <span class="op">=</span> onehot <span class="op">-</span> p</span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> g</span></code></pre></div>
+</details>
+</div>
+<section id="sec-pg-derivation" class="level2" data-number="2.1">
+<h2 data-number="2.1" class="anchored" data-anchor-id="sec-pg-derivation"><span class="header-section-number">2.1</span> The Policy Gradient</h2>
+<section id="sec-log-derivative" class="level3" data-number="2.1.1">
+<h3 data-number="2.1.1" class="anchored" data-anchor-id="sec-log-derivative"><span class="header-section-number">2.1.1</span> The log-derivative trick</h3>
+<p>Write the objective as an integral over trajectories, J(θ) = E<sub>τ∼p</sub>θ<sub>(τ)</sub>[r(τ)] = ∫ p<sub>θ</sub>(τ) r(τ) dτ, where r(τ) = Σ<sub>t</sub> r(s<sub>t</sub>, a<sub>t</sub>) is the total reward of a trajectory. Differentiating under the integral sign gives ∫ ∇<sub>θ</sub>p<sub>θ</sub>(τ) r(τ) dτ, which isn’t an expectation any more, so we can’t estimate it by sampling. The trick is the identity ∇<sub>θ</sub>p<sub>θ</sub>(τ) = p<sub>θ</sub>(τ)∇<sub>θ</sub> log p<sub>θ</sub>(τ), which is just the chain rule for the logarithm read backwards, and with it</p>
+<p><span class="math display">\[
+\begin{align}
+\nabla_\theta J(\theta) &amp;= \int \nabla_\theta p_\theta(\tau)\, r(\tau)\, d\tau \notag\\
+&amp;= \int p_\theta(\tau)\,\nabla_\theta \log p_\theta(\tau)\, r(\tau)\, d\tau \notag\\
+&amp;= \mathbb{E}_{\tau\sim p_\theta(\tau)}\big[\nabla_\theta \log p_\theta(\tau)\, r(\tau)\big] . \tag{2.1}
+\end{align}
+\]</span></p>
+<p>Now it’s an expectation again. Next we need ∇<sub>θ</sub> log p<sub>θ</sub>(τ), and here’s the nice part. The trajectory probability from <a href="01-reinforcement-learning.html#sec-mdp-definition" class="quarto-xref"><span>Section 1.3.1</span></a> is a product, so its logarithm is a sum,</p>
+<p><span class="math display">\[
+\log p_\theta(\tau) = \log p(s_1) + \sum_{t=1}^{T}\Big[\log \pi_\theta(a_t \mid s_t) + \log p(s_{t+1} \mid s_t, a_t)\Big],
+\]</span></p>
+<p>and the initial state distribution and the dynamics don’t depend on θ, so their gradients vanish, leaving</p>
+<p><span class="math display">\[
+\nabla_\theta J(\theta) = \mathbb{E}_{\tau\sim p_\theta(\tau)}\Big[\Big(\sum_{t=1}^{T}\nabla_\theta\log\pi_\theta(a_t \mid s_t)\Big)\Big(\sum_{t=1}^{T} r(s_t, a_t)\Big)\Big].
+\]</span></p>
+<p>Everything in there is something we can compute. We run the policy to get N trajectories, compute the gradient of the log-probability of each action we took (backpropagation through the policy network, nothing more), and average,</p>
+<p><span class="math display">\[
+\nabla_\theta J(\theta) \approx \frac{1}{N}\sum_{i=1}^{N}\Big(\sum_{t}\nabla_\theta\log\pi_\theta(a_{i,t} \mid s_{i,t})\Big)\Big(\sum_t r(s_{i,t}, a_{i,t})\Big),
+\]</span></p>
+<p>and then take a step θ ← θ + α∇<sub>θ</sub>J(θ). That’s the <em>REINFORCE</em> algorithm (Williams, 1992), and it’s the three-step loop of <a href="01-reinforcement-learning.html#sec-anatomy" class="quarto-xref"><span>Section 1.4.1</span></a> at its simplest, where “fitting a model” just means adding up rewards. Notice that we never needed to know p(s<sub>t+1</sub> | s<sub>t</sub>, a<sub>t</sub>), and we never needed the reward to be differentiable either, which is what makes policy gradients so general. The same derivation also goes through unchanged when the policy only sees observations o<sub>t</sub> instead of states, since the Markov property was never used.</p>
+</section>
+<section id="sec-pg-intuition" class="level3" data-number="2.1.2">
+<h3 data-number="2.1.2" class="anchored" data-anchor-id="sec-pg-intuition"><span class="header-section-number">2.1.2</span> What the gradient is doing</h3>
+<p>Compare the estimator with the gradient of maximum likelihood in behavioral cloning, (1/N)Σ<sub>i</sub> Σ<sub>t</sub> ∇<sub>θ</sub> log π<sub>θ</sub>(a<sub>i,t</sub> | s<sub>i,t</sub>). The policy gradient is the same thing with each trajectory weighted by its total reward. So it’s a kind of trial-and-error imitation, where we make the good trajectories more likely and the bad ones less likely, in proportion to how good or bad they were. For a Gaussian policy with mean f<sub>θ</sub>(s) and fixed covariance Σ, for example, log π<sub>θ</sub>(a | s) = −½(f<sub>θ</sub>(s) − a)<sup>⊤</sup>Σ<sup>−1</sup>(f<sub>θ</sub>(s) − a) + const, so</p>
+<p><span class="math display">\[
+\nabla_\theta \log\pi_\theta(a \mid s) = \frac{\partial f_\theta}{\partial\theta}^{\!\top}\Sigma^{-1}\big(a - f_\theta(s)\big),
+\]</span></p>
+<p>which pushes the mean towards actions that were taken, weighted by the reward that followed.</p>
+<div id="5759f279" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>mu, sigma, lr <span class="op">=</span> <span class="op">-</span><span class="fl">1.0</span>, <span class="fl">0.5</span>, <span class="fl">0.02</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>xs <span class="op">=</span> np.linspace(<span class="op">-</span><span class="dv">3</span>, <span class="dv">4</span>, <span class="dv">300</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">6.5</span>, <span class="fl">3.2</span>))</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> it <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">61</span>):</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> it <span class="op">%</span> <span class="dv">10</span> <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        ax.plot(xs, np.exp(<span class="op">-</span>(xs <span class="op">-</span> mu) <span class="op">**</span> <span class="dv">2</span> <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> sigma <span class="op">**</span> <span class="dv">2</span>)) <span class="op">/</span> (sigma <span class="op">*</span> np.sqrt(<span class="dv">2</span> <span class="op">*</span> np.pi)), color<span class="op">=</span>plt.cm.Blues(<span class="fl">0.3</span> <span class="op">+</span> <span class="fl">0.7</span> <span class="op">*</span> it <span class="op">/</span> <span class="dv">60</span>))</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> mu <span class="op">+</span> sigma <span class="op">*</span> rng.normal(size<span class="op">=</span><span class="dv">64</span>)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    grad <span class="op">=</span> np.mean((a <span class="op">-</span> mu) <span class="op">/</span> sigma <span class="op">**</span> <span class="dv">2</span> <span class="op">*</span> <span class="op">-</span>(a <span class="op">-</span> <span class="dv">2</span>) <span class="op">**</span> <span class="dv">2</span>)     <span class="co"># score times reward</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    mu <span class="op">+=</span> lr <span class="op">*</span> grad</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>ax.axvline(<span class="dv">2</span>, color<span class="op">=</span><span class="st">"#E07A3F"</span>, lw<span class="op">=</span><span class="dv">1</span>)<span class="op">;</span> ax.set_xlabel(<span class="st">"action"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"policy density"</span>)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"final mean:"</span>, <span class="bu">round</span>(mu, <span class="dv">3</span>))</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="02-policy-gradients_files/figure-html/cell-3-output-1.png" width="614" height="298" class="figure-img"></p>
+<figcaption>REINFORCE on a one-step problem with reward r(a) = −(a − 2)² and a Gaussian policy with mean μ (starting at −1) and standard deviation 0.5. The curves show the policy’s density every 10 iterations, from light to dark, sliding over towards the best action a = 2.</figcaption>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>final mean: 1.746</code></pre>
+</div>
+</div>
+<div id="ex-2-1-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 2.1.1 (The score function estimator)</strong></span> Write <code>score_grad(mu, sigma, n, rng)</code>, which estimates d/dμ of <span class="math inline">\(\mathbb{E}_{a\sim\mathcal{N}(\mu, \sigma^2)}[r(a)]\)</span> for r(a) = −(a − 2)² by sampling n actions and averaging the score (a − μ)/σ² times the reward, and returns the estimate. Since E[r(a)] = −(μ − 2)² − σ², the exact derivative is −2(μ − 2). The check compares the average of many estimates with the exact value and also prints how much a single estimate wobbles, which is the problem the next section is about.</p>
+</div>
+<div id="a5edb398" class="cell lc-exercise" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> score_grad(mu, sigma, n, rng):</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Score function (REINFORCE) estimate of d/dmu E[-(a - 2)^2], a ~ N(mu, sigma^2), from n samples."""</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="39c86f09" class="cell lc-check" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    ests <span class="op">=</span> np.array([score_grad(<span class="fl">0.5</span>, <span class="fl">0.5</span>, <span class="dv">32</span>, rng) <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">2000</span>)])</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    exact <span class="op">=</span> <span class="op">-</span><span class="dv">2</span> <span class="op">*</span> (<span class="fl">0.5</span> <span class="op">-</span> <span class="dv">2</span>)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"mean of the estimates </span><span class="sc">{</span>ests<span class="sc">.</span>mean()<span class="sc">:.3f}</span><span class="ss"> (exact </span><span class="sc">{</span>exact<span class="sc">:.3f}</span><span class="ss">), standard deviation of one estimate </span><span class="sc">{</span>ests<span class="sc">.</span>std()<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">abs</span>(ests.mean() <span class="op">-</span> exact) <span class="op">&lt;</span> <span class="fl">0.15</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 2.1.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 2.1.1: not attempted yet</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="sec-variance-reduction" class="level2" data-number="2.2">
+<h2 data-number="2.2" class="anchored" data-anchor-id="sec-variance-reduction"><span class="header-section-number">2.2</span> Reducing Variance</h2>
+<section id="sec-reward-to-go" class="level3" data-number="2.2.1">
+<h3 data-number="2.2.1" class="anchored" data-anchor-id="sec-reward-to-go"><span class="header-section-number">2.2.1</span> Causality and reward-to-go</h3>
+<p>The estimate in the exercise was right on average, but each estimate was all over the place, and in a real problem with long trajectories it’s much worse. A noisy gradient means tiny learning rates and lots of samples, so most practical improvements to policy gradients are really variance reduction tricks.</p>
+<p>The first one is free. In the estimator, the gradient of log π<sub>θ</sub>(a<sub>t</sub> | s<sub>t</sub>) gets multiplied by the reward of the <em>whole</em> trajectory, including rewards that came before time t. But an action can’t affect rewards in the past, so those terms are pure noise. Formally, for t’ &lt; t, E[∇<sub>θ</sub> log π<sub>θ</sub>(a<sub>t</sub> | s<sub>t</sub>) r<sub>t’</sub>] = 0, since conditioning on everything up to time t, r<sub>t’</sub> is a constant and <span class="math inline">\(\mathbb{E}_{a_t}[\nabla_\theta\log\pi_\theta(a_t \mid s_t)]\)</span> = ∇<sub>θ</sub> Σ<sub>a</sub> π<sub>θ</sub>(a | s<sub>t</sub>) = ∇<sub>θ</sub>1 = 0. Dropping them gives</p>
+<p><span class="math display">\[
+\nabla_\theta J(\theta) \approx \frac{1}{N}\sum_{i=1}^{N}\sum_{t=1}^{T}\nabla_\theta\log\pi_\theta(a_{i,t}\mid s_{i,t})\,\hat{Q}_{i,t}, \qquad \hat{Q}_{i,t} = \sum_{t'=t}^{T} r(s_{i,t'}, a_{i,t'}),
+\]</span></p>
+<p>where Q̂<sub>i,t</sub> is called the <em>reward-to-go</em>, a single-sample estimate of Q<sup>π</sup>(s<sub>i,t</sub>, a<sub>i,t</sub>). It’s still unbiased, and it has less variance since each term multiplies fewer random rewards. With a discount, the reward-to-go becomes Q̂<sub>i,t</sub> = Σ<sub>t’≥t</sub> γ<sup>t’−t</sup> r<sub>i,t’</sub>.</p>
+</section>
+<section id="sec-baselines" class="level3" data-number="2.2.2">
+<h3 data-number="2.2.2" class="anchored" data-anchor-id="sec-baselines"><span class="header-section-number">2.2.2</span> Baselines</h3>
+<p>The second trick is to subtract a <em>baseline</em> b from the rewards. If all rewards are positive, REINFORCE increases the probability of <em>every</em> trajectory, just some more than others, and it’s only through the normalization of the probabilities that the bad ones lose out, which is a really noisy way to learn. Subtracting the average reward fixes that, since then above-average trajectories go up and below-average ones go down. The remarkable fact is that subtracting <em>any</em> constant b doesn’t change the expected gradient,</p>
+<p><span class="math display">\[
+\begin{align}
+\mathbb{E}_{\tau\sim p_\theta}\big[\nabla_\theta\log p_\theta(\tau)\, b\big] &amp;= \int p_\theta(\tau)\,\nabla_\theta\log p_\theta(\tau)\, b\, d\tau \notag\\
+&amp;= b\int \nabla_\theta p_\theta(\tau)\, d\tau \notag\\
+&amp;= b\,\nabla_\theta\int p_\theta(\tau)\, d\tau \notag\\
+&amp;= b\,\nabla_\theta 1 \notag\\
+&amp;= 0 . \tag{2.2}
+\end{align}
+\]</span></p>
+<p>The same argument works for a baseline that depends on the state s<sub>t</sub> but not on the action, since we can condition on s<sub>t</sub> and then the inner expectation over a<sub>t</sub> is zero. The natural choice is the value function, b(s<sub>t</sub>) = V<sup>π</sup>(s<sub>t</sub>), since then Q̂<sub>i,t</sub> − V<sup>π</sup>(s<sub>i,t</sub>) estimates the advantage A<sup>π</sup>(s<sub>t</sub>, a<sub>t</sub>) from <a href="01-reinforcement-learning.html#sec-value-functions" class="quarto-xref"><span>Section 1.3.2</span></a>, which says exactly how much better the action was than average. (The baseline that minimizes the variance can be worked out by setting the derivative of the variance with respect to b to zero, which gives the average reward weighted by the squared magnitude of the gradient, b<sup>⋆</sup> = E[g(τ)²r(τ)]/E[g(τ)²] with g = ∇<sub>θ</sub> log p<sub>θ</sub>(τ), but the plain average is almost as good and much simpler.) A further trick that’s used a lot in practice is to <em>normalize</em> the advantages in each batch to mean zero and standard deviation one, (Â − μ)/(σ + 10<sup>−8</sup>), which isn’t unbiased any more but keeps the step size roughly constant as the scale of the rewards changes.</p>
+<div id="ex-2-2-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 2.2.1 (Reward-to-go)</strong></span> Write <code>reward_to_go(R, alive, gamma)</code>, which takes reward and alive arrays of shape (n, T) like those from <code>corridor_rollouts</code> and returns Q̂ of the same shape, with Q̂<sub>i,t</sub> = Σ<sub>t’≥t</sub> γ<sup>t’−t</sup> R<sub>i,t’</sub> for steps that happened and 0 for steps after the episode ended. A backwards loop over t is the cleanest way. The check compares with a direct double loop on random data.</p>
+</div>
+<div id="1eeb19ca" class="cell lc-exercise" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> reward_to_go(R, alive, gamma):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Discounted reward-to-go for every step, zero after the episode has ended."""</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="2657a77a" class="cell lc-check" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> rng.normal(size<span class="op">=</span>(<span class="dv">4</span>, <span class="dv">9</span>))<span class="op">;</span> lengths <span class="op">=</span> [<span class="dv">9</span>, <span class="dv">5</span>, <span class="dv">1</span>, <span class="dv">7</span>]</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    alive <span class="op">=</span> np.arange(<span class="dv">9</span>)[<span class="va">None</span>, :] <span class="op">&lt;</span> np.array(lengths)[:, <span class="va">None</span>]<span class="op">;</span> R <span class="op">=</span> R <span class="op">*</span> alive</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> np.asarray(reward_to_go(R, alive, <span class="fl">0.9</span>), <span class="bu">float</span>)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> np.zeros_like(R)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">4</span>):</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(lengths[i]):</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>            ref[i, t] <span class="op">=</span> <span class="bu">sum</span>(<span class="fl">0.9</span> <span class="op">**</span> (k <span class="op">-</span> t) <span class="op">*</span> R[i, k] <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(t, lengths[i]))</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"largest difference:"</span>, np.<span class="bu">abs</span>(Q <span class="op">-</span> ref).<span class="bu">max</span>())</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Q.shape <span class="op">==</span> R.shape <span class="kw">and</span> np.allclose(Q, ref)</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 2.2.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 2.2.1: not attempted yet</code></pre>
+</div>
+</div>
+<p>Here’s what the two tricks buy on the corridor problem. For one fixed policy, we compute the gradient estimate many times from batches of 10 episodes and look at how much it varies, for the plain estimator (total return times the summed score), reward-to-go, and reward-to-go minus a baseline equal to the average reward-to-go at each state.</p>
+<div id="a3458669" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rtg_ref(R, alive, gamma<span class="op">=</span><span class="fl">1.0</span>):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> np.zeros_like(R)<span class="op">;</span> run <span class="op">=</span> np.zeros(R.shape[<span class="dv">0</span>])</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">reversed</span>(<span class="bu">range</span>(R.shape[<span class="dv">1</span>])):</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>        run <span class="op">=</span> R[:, t] <span class="op">+</span> gamma <span class="op">*</span> run <span class="op">*</span> alive[:, t]</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>        Q[:, t] <span class="op">=</span> run <span class="op">*</span> alive[:, t]</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Q</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">3</span>)</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>theta0 <span class="op">=</span> np.zeros((L_COR, <span class="dv">2</span>))<span class="op">;</span> theta0[:, <span class="dv">1</span>] <span class="op">=</span> <span class="fl">0.4</span>          <span class="co"># a slightly right-leaning policy</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>S, A, R, alive <span class="op">=</span> corridor_rollouts(theta0, <span class="dv">20000</span>, rng)</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>G <span class="op">=</span> grad_log_pi(theta0, S, A) <span class="op">*</span> alive[..., <span class="va">None</span>, <span class="va">None</span>]</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>Q <span class="op">=</span> rtg_ref(R, alive)</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>base <span class="op">=</span> np.array([Q[(S <span class="op">==</span> s) <span class="op">&amp;</span> alive].mean() <span class="cf">if</span> np.<span class="bu">any</span>((S <span class="op">==</span> s) <span class="op">&amp;</span> alive) <span class="cf">else</span> <span class="dv">0</span> <span class="cf">for</span> s <span class="kw">in</span> <span class="bu">range</span>(L_COR)])</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>per_ep <span class="op">=</span> {<span class="st">"total return"</span>: (G.<span class="bu">sum</span>(<span class="dv">1</span>) <span class="op">*</span> R.<span class="bu">sum</span>(<span class="dv">1</span>)[:, <span class="va">None</span>, <span class="va">None</span>]),</span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>          <span class="st">"reward-to-go"</span>: (G <span class="op">*</span> Q[..., <span class="va">None</span>, <span class="va">None</span>]).<span class="bu">sum</span>(<span class="dv">1</span>),</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>          <span class="st">"rtg − baseline"</span>: (G <span class="op">*</span> ((Q <span class="op">-</span> base[S]) <span class="op">*</span> alive)[..., <span class="va">None</span>, <span class="va">None</span>]).<span class="bu">sum</span>(<span class="dv">1</span>)}</span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>batches <span class="op">=</span> {k: v.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">10</span>, L_COR, <span class="dv">2</span>).mean(<span class="dv">1</span>) <span class="cf">for</span> k, v <span class="kw">in</span> per_ep.items()}</span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>var <span class="op">=</span> {k: b.var(<span class="dv">0</span>).<span class="bu">sum</span>() <span class="cf">for</span> k, b <span class="kw">in</span> batches.items()}</span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">5.5</span>, <span class="dv">3</span>))</span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>ax.bar(<span class="bu">list</span>(var), <span class="bu">list</span>(var.values()), color<span class="op">=</span>[<span class="st">"#9BB5D8"</span>, <span class="st">"#5B8BC4"</span>, <span class="st">"#2C5C9A"</span>])</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"variance of the gradient estimate"</span>)</span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>({k: np.<span class="bu">round</span>(b.mean(<span class="dv">0</span>)[<span class="dv">0</span>], <span class="dv">3</span>).tolist() <span class="cf">for</span> k, b <span class="kw">in</span> batches.items()})</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="02-policy-gradients_files/figure-html/cell-8-output-1.png" width="518" height="278" class="figure-img"></p>
+<figcaption>Spread of the policy gradient estimate on the corridor for a fixed policy, measured as the total variance over all parameters of the gradient computed from batches of 10 episodes, for the plain estimator, reward-to-go, and reward-to-go with a state-dependent baseline. Reward-to-go cuts the variance about threefold and the baseline halves it again, while the averages of all three agree (printed below).</figcaption>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>{'total return': [-0.094, 0.094], 'reward-to-go': [-0.097, 0.097], 'rtg − baseline': [-0.097, 0.097]}</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="sec-actor-critic" class="level2" data-number="2.3">
+<h2 data-number="2.3" class="anchored" data-anchor-id="sec-actor-critic"><span class="header-section-number">2.3</span> Actor-Critic</h2>
+<section id="sec-critic-fitting" class="level3" data-number="2.3.1">
+<h3 data-number="2.3.1" class="anchored" data-anchor-id="sec-critic-fitting"><span class="header-section-number">2.3.1</span> Fitting a value function</h3>
+<p>The baseline in the last figure was computed by averaging over twenty thousand episodes, which is cheating. In a real algorithm we have to <em>learn</em> an estimate of V<sup>π</sup> from the same data we use for the gradient, usually with a neural network V<sub>ϕ</sub>(s), called the <em>critic</em>, while the policy is the <em>actor</em>. There are two natural targets to regress V<sub>ϕ</sub> onto. The <em>Monte Carlo</em> target is the reward-to-go y<sub>i,t</sub> = Σ<sub>t’≥t</sub> γ<sup>t’−t</sup> r<sub>i,t’</sub>, which is unbiased but noisy. The <em>bootstrapped</em> target uses the critic’s own estimate of the next state,</p>
+<p><span class="math display">\[
+y_{i,t} = r(s_{i,t}, a_{i,t}) + \gamma\,\hat{V}_\phi(s_{i,t+1}),
+\]</span></p>
+<p>which has much less variance (only one random reward), but is biased whenever V<sub>ϕ</sub> is wrong, and it needs several rounds of fitting since the target moves as V<sub>ϕ</sub> changes. Either way we minimize ½Σ<sub>i,t</sub>‖V<sub>ϕ</sub>(s<sub>i,t</sub>) − y<sub>i,t</sub>‖² by a few gradient steps, and then estimate the advantage with the <em>temporal difference error</em>,</p>
+<p><span class="math display">\[
+\delta_t = r(s_t, a_t) + \gamma\,\hat{V}_\phi(s_{t+1}) - \hat{V}_\phi(s_t),
+\]</span></p>
+<p>whose expectation given (s<sub>t</sub>, a<sub>t</sub>) is exactly A<sup>π</sup>(s<sub>t</sub>, a<sub>t</sub>) when V<sub>ϕ</sub> = V<sup>π</sup>. That gives the batch <em>actor-critic</em> algorithm: sample trajectories, fit V<sub>ϕ</sub>, compute the advantages δ<sub>t</sub>, step the policy along Σ ∇<sub>θ</sub> log π<sub>θ</sub>(a<sub>t</sub> | s<sub>t</sub>) δ<sub>t</sub>, and repeat. Because it only needs one transition at a time, it can also run <em>online</em>, updating after every step, although with neural networks that works much better with a batch of transitions from several parallel workers.</p>
+</section>
+<section id="sec-gae" class="level3" data-number="2.3.2">
+<h3 data-number="2.3.2" class="anchored" data-anchor-id="sec-gae"><span class="header-section-number">2.3.2</span> Generalized advantage estimation</h3>
+<p>So we have two advantage estimates at opposite ends of a trade-off. The Monte Carlo one, Σ<sub>t’≥t</sub> γ<sup>t’−t</sup> r<sub>t’</sub> − V<sub>ϕ</sub>(s<sub>t</sub>), has no bias from the critic but high variance, and the one-step δ<sub>t</sub> has low variance but inherits all of the critic’s bias. In between are the <em>n-step</em> estimates, which add up n real rewards and then bootstrap,</p>
+<p><span class="math display">\[
+\hat{A}^{(n)}_t = \sum_{k=0}^{n-1}\gamma^k r_{t+k} + \gamma^n \hat{V}_\phi(s_{t+n}) - \hat{V}_\phi(s_t).
+\]</span></p>
+<p><em>Generalized advantage estimation</em> (Schulman and colleagues, 2016) takes an exponentially weighted average of all of them, Â<sup>GAE</sup><sub>t</sub> = (1 − λ)Σ<sub>n≥1</sub>λ<sup>n−1</sup>Â<sup>(n)</sup><sub>t</sub>, with λ ∈ [0, 1]. That looks expensive, but there’s a really neat simplification. Each n-step estimate is a telescoping sum of TD errors, since adding and subtracting the intermediate values gives</p>
+<p><span class="math display">\[
+\begin{align}
+\hat{A}^{(n)}_t &amp;= \sum_{k=0}^{n-1}\gamma^k r_{t+k} + \gamma^n\hat{V}(s_{t+n}) - \hat{V}(s_t) \notag\\
+&amp;= \sum_{k=0}^{n-1}\gamma^k\big(r_{t+k} + \gamma\hat{V}(s_{t+k+1}) - \hat{V}(s_{t+k})\big) \notag\\
+&amp;= \sum_{k=0}^{n-1}\gamma^k\,\delta_{t+k} . \tag{2.3}
+\end{align}
+\]</span></p>
+<p>(The middle sum telescopes, since each +γ<sup>k+1</sup>V̂(s<sub>t+k+1</sub>) cancels the −γ<sup>k+1</sup>V̂(s<sub>t+k+1</sub>) of the next term, leaving exactly γ<sup>n</sup>V̂(s<sub>t+n</sub>) − V̂(s<sub>t</sub>).) Plugging this into the weighted average and swapping the order of the two sums, the TD error δ<sub>t+k</sub> appears in every Â<sup>(n)</sup> with n &gt; k, so its total weight is (1 − λ)Σ<sub>n&gt;k</sub>λ<sup>n−1</sup>γ<sup>k</sup> = (γλ)<sup>k</sup>, and</p>
+<p><span class="math display">\[
+\hat{A}^{\text{GAE}}_t = \sum_{k=0}^{\infty}(\gamma\lambda)^k\,\delta_{t+k}, \qquad \text{or recursively} \qquad \hat{A}^{\text{GAE}}_t = \delta_t + \gamma\lambda\,\hat{A}^{\text{GAE}}_{t+1} .
+\]</span></p>
+<p>So one backwards pass computes it. With λ = 0 it’s just δ<sub>t</sub>, the low-variance, high-bias end, and with λ = 1 the sum telescopes all the way and it becomes the Monte Carlo return minus V̂(s<sub>t</sub>), the high-variance, unbiased end. Values like λ = 0.95 or 0.98 are typical, and λ plays a role a lot like the discount, cutting off how far into the future we trust the noisy rewards.</p>
+<div id="ex-2-3-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 2.3.1 (Generalized advantage estimation)</strong></span> Write <code>gae(R, V, alive, gamma, lam)</code>, where <code>R</code> and <code>alive</code> have shape (n, T) as before and <code>V</code> has shape (n, T + 1) with the critic’s value of the state at each step (the last column is the state after the final step). After an episode ends there’s nothing to bootstrap from, so treat the value of the state after the last alive step as V if the episode was cut off at T but as 0 if it ended at the goal (that is, if the next step isn’t alive and t &lt; T − 1, the next value is 0). Return the advantages, zero after the episode ends. The check confirms that λ = 0 gives the TD errors and λ = 1 gives the Monte Carlo returns minus V.</p>
+</div>
+<div id="76ce687f" class="cell lc-exercise" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gae(R, V, alive, gamma, lam):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Generalized advantage estimates, shape (n, T)."""</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="cf8f8c24" class="cell lc-check" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">2</span>)</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    S, A, R, alive <span class="op">=</span> corridor_rollouts(np.zeros((L_COR, <span class="dv">2</span>)), <span class="dv">6</span>, rng)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    V <span class="op">=</span> rng.normal(size<span class="op">=</span>(<span class="dv">6</span>, T_COR <span class="op">+</span> <span class="dv">1</span>))</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    nxt_alive <span class="op">=</span> np.c_[alive[:, <span class="dv">1</span>:], np.ones((<span class="dv">6</span>, <span class="dv">1</span>), <span class="bu">bool</span>)]          <span class="co"># cut off at T: bootstrap</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    Vn <span class="op">=</span> V[:, <span class="dv">1</span>:] <span class="op">*</span> nxt_alive</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    delta <span class="op">=</span> (R <span class="op">+</span> <span class="fl">0.95</span> <span class="op">*</span> Vn <span class="op">-</span> V[:, :<span class="op">-</span><span class="dv">1</span>]) <span class="op">*</span> alive</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    a0 <span class="op">=</span> np.asarray(gae(R, V, alive, <span class="fl">0.95</span>, <span class="fl">0.0</span>), <span class="bu">float</span>)</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    a1 <span class="op">=</span> np.asarray(gae(R, V, alive, <span class="fl">0.95</span>, <span class="fl">1.0</span>), <span class="bu">float</span>)</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>    mc <span class="op">=</span> np.zeros_like(R)</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">6</span>):</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>        Tn <span class="op">=</span> alive[i].<span class="bu">sum</span>()</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(Tn):</span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>            tail <span class="op">=</span> <span class="fl">0.95</span> <span class="op">**</span> (Tn <span class="op">-</span> t) <span class="op">*</span> V[i, Tn] <span class="cf">if</span> Tn <span class="op">==</span> T_COR <span class="cf">else</span> <span class="fl">0.0</span></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>            mc[i, t] <span class="op">=</span> <span class="bu">sum</span>(<span class="fl">0.95</span> <span class="op">**</span> (k <span class="op">-</span> t) <span class="op">*</span> R[i, k] <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(t, Tn)) <span class="op">+</span> tail <span class="op">-</span> V[i, t]</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"lambda = 0 vs TD errors:"</span>, np.<span class="bu">abs</span>(a0 <span class="op">-</span> delta).<span class="bu">max</span>(), <span class="st">"  lambda = 1 vs Monte Carlo:"</span>, np.<span class="bu">abs</span>(a1 <span class="op">-</span> mc).<span class="bu">max</span>())</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.allclose(a0, delta) <span class="kw">and</span> np.allclose(a1, mc)</span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 2.3.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 2.3.1: not attempted yet</code></pre>
+</div>
+</div>
+<p>Let’s run the whole thing on the corridor and compare plain REINFORCE (total return, no baseline), REINFORCE with reward-to-go and a learned baseline, and actor-critic with GAE. The critic is a table V<sub>ϕ</sub>(s) fit by averaging, which is what a neural network would do in the limit.</p>
+<div id="f0fee639" class="cell" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> train(kind, iters<span class="op">=</span><span class="dv">100</span>, n<span class="op">=</span><span class="dv">5</span>, lr<span class="op">=</span><span class="fl">1.0</span>, seed<span class="op">=</span><span class="dv">0</span>, gamma<span class="op">=</span><span class="fl">0.99</span>, lam<span class="op">=</span><span class="fl">0.9</span>):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    theta <span class="op">=</span> np.zeros((L_COR, <span class="dv">2</span>))<span class="op">;</span> V <span class="op">=</span> np.zeros(L_COR)<span class="op">;</span> curve <span class="op">=</span> []</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>        S, A, R, alive <span class="op">=</span> corridor_rollouts(theta, n, rng)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>        curve.append(R.<span class="bu">sum</span>(<span class="dv">1</span>).mean())</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>        G <span class="op">=</span> grad_log_pi(theta, S, A) <span class="op">*</span> alive[..., <span class="va">None</span>, <span class="va">None</span>]</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> kind <span class="op">==</span> <span class="st">"plain"</span>:</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>            w <span class="op">=</span> np.repeat(R.<span class="bu">sum</span>(<span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>), T_COR, <span class="dv">1</span>)</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>            Q <span class="op">=</span> rtg_ref(R, alive, gamma)</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> kind <span class="op">==</span> <span class="st">"baseline"</span>:</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>                w <span class="op">=</span> (Q <span class="op">-</span> V[S]) <span class="op">*</span> alive</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">else</span>:</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>                Vfull <span class="op">=</span> np.c_[V[S], V[S[:, <span class="op">-</span><span class="dv">1</span>]]] <span class="op">;</span> nxt <span class="op">=</span> np.c_[alive[:, <span class="dv">1</span>:], np.ones((n, <span class="dv">1</span>), <span class="bu">bool</span>)]</span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>                delta <span class="op">=</span> (R <span class="op">+</span> gamma <span class="op">*</span> Vfull[:, <span class="dv">1</span>:] <span class="op">*</span> nxt <span class="op">-</span> Vfull[:, :<span class="op">-</span><span class="dv">1</span>]) <span class="op">*</span> alive</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>                w <span class="op">=</span> np.zeros_like(delta)<span class="op">;</span> run <span class="op">=</span> np.zeros(n)</span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">reversed</span>(<span class="bu">range</span>(T_COR)):</span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>                    run <span class="op">=</span> delta[:, t] <span class="op">+</span> gamma <span class="op">*</span> lam <span class="op">*</span> run <span class="op">*</span> nxt[:, t]</span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a>                    w[:, t] <span class="op">=</span> run <span class="op">*</span> alive[:, t]</span>
+<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> s <span class="kw">in</span> <span class="bu">range</span>(L_COR):                     <span class="co"># critic: move V(s) towards the average return from s</span></span>
+<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a>                m <span class="op">=</span> (S <span class="op">==</span> s) <span class="op">&amp;</span> alive</span>
+<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> m.<span class="bu">any</span>():</span>
+<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a>                    V[s] <span class="op">+=</span> <span class="fl">0.5</span> <span class="op">*</span> (Q[m].mean() <span class="op">-</span> V[s])</span>
+<span id="cb15-25"><a href="#cb15-25" aria-hidden="true" tabindex="-1"></a>        theta <span class="op">+=</span> lr <span class="op">*</span> (G <span class="op">*</span> w[..., <span class="va">None</span>, <span class="va">None</span>]).<span class="bu">sum</span>(<span class="dv">1</span>).mean(<span class="dv">0</span>)</span>
+<span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(curve)</span>
+<span id="cb15-27"><a href="#cb15-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-28"><a href="#cb15-28" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">6.5</span>, <span class="fl">3.4</span>))</span>
+<span id="cb15-29"><a href="#cb15-29" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> kind, col <span class="kw">in</span> [(<span class="st">"plain"</span>, <span class="st">"#9BB5D8"</span>), (<span class="st">"baseline"</span>, <span class="st">"#5B8BC4"</span>), (<span class="st">"gae"</span>, <span class="st">"#1F3F6E"</span>)]:</span>
+<span id="cb15-30"><a href="#cb15-30" aria-hidden="true" tabindex="-1"></a>    ax.plot(np.mean([train(kind, seed<span class="op">=</span>k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">6</span>)], <span class="dv">0</span>), color<span class="op">=</span>col, label<span class="op">=</span>kind)</span>
+<span id="cb15-31"><a href="#cb15-31" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"iteration"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"average return"</span>)<span class="op">;</span> ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb15-32"><a href="#cb15-32" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="02-policy-gradients_files/figure-html/cell-11-output-1.png" width="614" height="317" class="figure-img"></p>
+<figcaption>Average return per episode on the corridor during training, for REINFORCE with the total return (light), with reward-to-go and a learned value baseline (medium), and actor-critic with GAE, λ = 0.9 (dark). All use the same, deliberately large, learning rate and only 5 episodes per iteration, and the curves are averaged over 6 runs. Plain REINFORCE’s noisy steps send some runs off in the wrong direction where they get stuck, while the two lower-variance versions learn reliably (on a problem this small, GAE and the Monte Carlo baseline end up about the same).</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="sec-ppo" class="level2" data-number="2.4">
+<h2 data-number="2.4" class="anchored" data-anchor-id="sec-ppo"><span class="header-section-number">2.4</span> Trust Regions And PPO</h2>
+<section id="sec-step-size" class="level3" data-number="2.4.1">
+<h3 data-number="2.4.1" class="anchored" data-anchor-id="sec-step-size"><span class="header-section-number">2.4.1</span> How big a step?</h3>
+<p>Policy gradient is gradient ascent in parameter space, but what we really care about is how much the <em>policy</em> changes, and those can be very different things. A small change to one parameter of a network might barely change the action distribution, or it might flip it completely, so a single learning rate is either too timid in some directions or catastrophic in others. And a bad step in RL is worse than in supervised learning, because the next batch of data is collected by the new policy, so a policy that falls apart collects useless data and might never recover. The methods in this section fix this by limiting how much the policy’s <em>distribution</em> changes per step.</p>
+</section>
+<section id="sec-performance-difference" class="level3" data-number="2.4.2">
+<h3 data-number="2.4.2" class="anchored" data-anchor-id="sec-performance-difference"><span class="header-section-number">2.4.2</span> Policy improvement as an optimization problem</h3>
+<p>Start by asking how much better a new policy π<sub>θ’</sub> is than the old one π<sub>θ</sub>. There’s an exact answer, the <em>performance difference lemma</em> (Kakade and Langford, 2002). Using the discounted objective J(θ) = <span class="math inline">\(\mathbb{E}_{s_0}[V^{\pi_\theta}(s_0)]\)</span>, and telescoping the old value function along a trajectory of the <em>new</em> policy,</p>
+<p><span class="math display">\[
+\begin{align}
+J(\theta') - J(\theta) &amp;= J(\theta') - \mathbb{E}_{s_0\sim p(s_0)}\big[V^{\pi_\theta}(s_0)\big] \notag\\
+&amp;= J(\theta') - \mathbb{E}_{p_{\theta'}}\big[V^{\pi_\theta}(s_0)\big] \notag\\
+&amp;= J(\theta') + \mathbb{E}_{p_{\theta'}}\Big[\sum_{t=0}^{\infty}\gamma^{t+1}V^{\pi_\theta}(s_{t+1}) - \sum_{t=0}^{\infty}\gamma^t V^{\pi_\theta}(s_t)\Big] \notag\\
+&amp;= \mathbb{E}_{p_{\theta'}}\Big[\sum_{t=0}^{\infty}\gamma^t\big(r(s_t, a_t) + \gamma V^{\pi_\theta}(s_{t+1}) - V^{\pi_\theta}(s_t)\big)\Big] \notag\\
+&amp;= \mathbb{E}_{p_{\theta'}}\Big[\sum_{t=0}^{\infty}\gamma^t A^{\pi_\theta}(s_t, a_t)\Big] . \tag{2.4}
+\end{align}
+\]</span></p>
+<p>(Here <span class="math inline">\(\mathbb{E}_{p_{\theta'}}\)</span> is short for the expectation over trajectories of the new policy. The second line uses that both policies start from the same initial state distribution, the third adds the sum Σγ<sup>t+1</sup>V(s<sub>t+1</sub>) − Σγ<sup>t</sup>V(s<sub>t</sub>), which is just −V(s<sub>0</sub>), and the last one uses that the expectation of r + γV(s’) − V(s) given (s, a) is the advantage.) So the improvement is the old policy’s advantage, averaged over the <em>new</em> policy’s trajectories. The actions we can handle with importance sampling, writing <span class="math inline">\(\mathbb{E}_{a_t\sim\pi_{\theta'}}[A] = \mathbb{E}_{a_t\sim\pi_\theta}\big[\tfrac{\pi_{\theta'}(a_t|s_t)}{\pi_\theta(a_t|s_t)}A\big]\)</span>, but the states still come from p<sub>θ’</sub>(s<sub>t</sub>), which we can’t sample without running the new policy. The key step in trust region methods is to just use the old state distribution instead, giving the <em>surrogate objective</em></p>
+<p><span class="math display">\[
+\bar{A}(\theta') = \sum_t \mathbb{E}_{s_t\sim p_\theta(s_t)}\Big[\mathbb{E}_{a_t\sim\pi_\theta(a_t|s_t)}\Big[\frac{\pi_{\theta'}(a_t \mid s_t)}{\pi_\theta(a_t \mid s_t)}\,\gamma^t A^{\pi_\theta}(s_t, a_t)\Big]\Big],
+\]</span></p>
+<p>which we can estimate entirely from data collected by the current policy. Its gradient at θ’ = θ is exactly the policy gradient, and Schulman and colleagues showed in the TRPO paper (2015) that the error from swapping the state distributions is bounded by a quantity that grows with the KL divergence between the old and new policies. So as long as π<sub>θ’</sub> stays close to π<sub>θ</sub>, maximizing the surrogate is guaranteed to improve the true objective, which suggests the constrained problem</p>
+<p><span class="math display">\[
+\theta' = \arg\max_{\theta'}\bar{A}(\theta') \quad \text{such that} \quad \mathbb{E}_{s\sim p_\theta}\big[D_{\text{KL}}\big(\pi_{\theta'}(\cdot|s)\,\|\,\pi_\theta(\cdot|s)\big)\big] \le \epsilon .
+\]</span></p>
+</section>
+<section id="sec-natural-gradient" class="level3" data-number="2.4.3">
+<h3 data-number="2.4.3" class="anchored" data-anchor-id="sec-natural-gradient"><span class="header-section-number">2.4.3</span> Natural gradients and TRPO</h3>
+<p>To solve that problem approximately, expand both sides around θ. The objective to first order is ∇<sub>θ</sub>J<sup>⊤</sup>(θ’ − θ), and the KL divergence, which is zero with zero gradient at θ’ = θ, is to second order ½(θ’ − θ)<sup>⊤</sup>F(θ’ − θ), where F is the <em>Fisher information matrix</em>,</p>
+<p><span class="math display">\[
+F = \mathbb{E}_{s, a\sim\pi_\theta}\big[\nabla_\theta\log\pi_\theta(a|s)\,\nabla_\theta\log\pi_\theta(a|s)^\top\big].
+\]</span></p>
+<p>Maximizing a linear function subject to a quadratic constraint has a closed-form solution (set up the Lagrangian and differentiate), which is a step along F<sup>−1</sup>∇<sub>θ</sub>J,</p>
+<p><span class="math display">\[
+\theta' = \theta + \alpha F^{-1}\nabla_\theta J(\theta), \qquad \alpha = \sqrt{\frac{2\epsilon}{\nabla_\theta J^\top F^{-1}\nabla_\theta J}} .
+\]</span></p>
+<p>That’s the <em>natural policy gradient</em> (Kakade, 2001), and the matrix F<sup>−1</sup> is exactly what rescales parameter space so that equal-sized steps make equal-sized changes in the distribution. It’s also invariant to how the policy is parameterized, which plain gradient descent isn’t. TRPO computes F<sup>−1</sup>∇J with the conjugate gradient method, using Fisher-vector products so that F is never stored, and then does a line search to make sure the KL constraint really holds and the surrogate really improves.</p>
+</section>
+<section id="sec-ppo-clip" class="level3" data-number="2.4.4">
+<h3 data-number="2.4.4" class="anchored" data-anchor-id="sec-ppo-clip"><span class="header-section-number">2.4.4</span> Proximal policy optimization</h3>
+<p>TRPO works well but the second-order machinery is a pain, so <em>PPO</em> (Schulman and colleagues, 2017) gets most of the benefit with first-order methods. It optimizes the surrogate with ordinary gradient ascent, several epochs on the same batch of data, but changes the objective so that it stops rewarding the policy for moving too far. With the ratio ρ<sub>t</sub>(θ’) = π<sub>θ’</sub>(a<sub>t</sub> | s<sub>t</sub>)/π<sub>θ</sub>(a<sub>t</sub> | s<sub>t</sub>) and advantage estimate Â<sub>t</sub> (from GAE, usually), the <em>clipped</em> objective is</p>
+<p><span class="math display">\[
+L^{\text{CLIP}}(\theta') = \mathbb{E}_t\Big[\min\big(\rho_t(\theta')\hat{A}_t,\; \text{clip}\big(\rho_t(\theta'), 1-\epsilon, 1+\epsilon\big)\hat{A}_t\big)\Big],
+\]</span></p>
+<p>with ε around 0.2. For a good action (Â<sub>t</sub> &gt; 0), the objective grows with ρ<sub>t</sub> until ρ<sub>t</sub> = 1 + ε, after which it’s flat, so there’s no incentive to make the action even more likely. For a bad action (Â<sub>t</sub> &lt; 0) it’s flat once ρ<sub>t</sub> drops below 1 − ε. The min makes it a pessimistic bound, so if a step accidentally makes the objective worse (say, ρ<sub>t</sub> went up for a bad action), the unclipped term still counts and pulls it back. This one-line change is what made PPO the default on-policy algorithm for continuous control, games and, as we’ll see, language models.</p>
+<div id="6b9b7410" class="cell" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>rho <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">400</span>)<span class="op">;</span> eps <span class="op">=</span> <span class="fl">0.2</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="fl">8.5</span>, <span class="dv">3</span>), sharey<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> a_, adv <span class="kw">in</span> <span class="bu">zip</span>(ax, [<span class="fl">1.0</span>, <span class="op">-</span><span class="fl">1.0</span>]):</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    a_.plot(rho, rho <span class="op">*</span> adv, <span class="st">"--"</span>, color<span class="op">=</span><span class="st">"0.6"</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    a_.plot(rho, np.minimum(rho <span class="op">*</span> adv, np.clip(rho, <span class="dv">1</span> <span class="op">-</span> eps, <span class="dv">1</span> <span class="op">+</span> eps) <span class="op">*</span> adv), color<span class="op">=</span><span class="st">"#3B6FB6"</span>, lw<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    a_.axvline(<span class="dv">1</span>, color<span class="op">=</span><span class="st">"0.85"</span>, lw<span class="op">=</span><span class="fl">0.8</span>)<span class="op">;</span> a_.set_xlabel(<span class="st">"ρ"</span>)</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>ax[<span class="dv">0</span>].set_ylabel(<span class="st">"objective"</span>)</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="02-policy-gradients_files/figure-html/cell-12-output-1.png" width="806" height="278" class="figure-img"></p>
+<figcaption>The PPO clipped objective for a single sample as a function of the probability ratio ρ, for a positive advantage Â = 1 (left) and a negative advantage Â = −1 (right), with ε = 0.2. The unclipped surrogate ρÂ is dashed. The gradient is zero wherever the solid line is flat, so the policy has no incentive to move ρ outside [1 − ε, 1 + ε] in the helpful direction.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="ex-2-4-1" class="exercise">
+<p><span class="theorem-title"><strong>Exercise 2.4.1 (The clipped objective and its gradient)</strong></span> Write <code>ppo_clip(logp_new, logp_old, adv, eps)</code>, which takes arrays of log-probabilities of the sampled actions under the new and old policies and the advantages, and returns the average clipped objective and its gradient with respect to <code>logp_new</code> (an array of the same length). Since dρ/d log π<sub>new</sub> = ρ, the gradient of a sample’s term is ρÂ/N where the unclipped term is the one chosen by the min, and 0 where the clipped term is chosen and actually clipping. The check compares with finite differences.</p>
+</div>
+<div id="02d56c64" class="cell lc-exercise" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ppo_clip(logp_new, logp_old, adv, eps):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Average PPO clipped objective and its gradient with respect to logp_new."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># your code here</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">NotImplementedError</span></span></code></pre></div>
+</div>
+<div id="c3dca216" class="cell lc-check" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">4</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    lo <span class="op">=</span> rng.normal(size<span class="op">=</span><span class="dv">50</span>)<span class="op">;</span> ln <span class="op">=</span> lo <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.4</span>, <span class="dv">50</span>)<span class="op">;</span> adv <span class="op">=</span> rng.normal(size<span class="op">=</span><span class="dv">50</span>)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    L, g <span class="op">=</span> ppo_clip(ln, lo, adv, <span class="fl">0.2</span>)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    num <span class="op">=</span> np.array([(ppo_clip(ln <span class="op">+</span> <span class="fl">1e-6</span> <span class="op">*</span> np.eye(<span class="dv">50</span>)[k], lo, adv, <span class="fl">0.2</span>)[<span class="dv">0</span>] <span class="op">-</span> ppo_clip(ln <span class="op">-</span> <span class="fl">1e-6</span> <span class="op">*</span> np.eye(<span class="dv">50</span>)[k], lo, adv, <span class="fl">0.2</span>)[<span class="dv">0</span>]) <span class="op">/</span> <span class="fl">2e-6</span> <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">50</span>)])</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.exp(ln <span class="op">-</span> lo)</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> np.mean(np.minimum(r <span class="op">*</span> adv, np.clip(r, <span class="fl">0.8</span>, <span class="fl">1.2</span>) <span class="op">*</span> adv))</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"objective </span><span class="sc">{</span>L<span class="sc">:.5f}</span><span class="ss"> (reference </span><span class="sc">{</span>ref<span class="sc">:.5f}</span><span class="ss">), largest gradient error </span><span class="sc">{</span>np<span class="sc">.</span><span class="bu">abs</span>(np.asarray(g) <span class="op">-</span> num)<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.2e}</span><span class="ss">, zero-gradient samples </span><span class="sc">{</span>np<span class="sc">.</span><span class="bu">sum</span>(np.asarray(g) <span class="op">==</span> <span class="dv">0</span>)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">abs</span>(L <span class="op">-</span> ref) <span class="op">&lt;</span> <span class="fl">1e-12</span> <span class="kw">and</span> np.<span class="bu">abs</span>(np.asarray(g) <span class="op">-</span> num).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-6</span></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>check(<span class="st">"Exercise 2.4.1"</span>, test)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Exercise 2.4.1: not attempted yet</code></pre>
+</div>
+</div>
+<p>To see why reusing a batch matters, here’s vanilla policy gradient (one step per batch) against PPO (ten epochs of the clipped objective on each batch), both using GAE advantages and a tabular critic, on the corridor with deliberately small batches of 8 episodes.</p>
+<div id="eb5f288f" class="cell" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> train_ppo(epochs, iters<span class="op">=</span><span class="dv">80</span>, n<span class="op">=</span><span class="dv">8</span>, lr<span class="op">=</span><span class="fl">0.3</span>, seed<span class="op">=</span><span class="dv">0</span>, gamma<span class="op">=</span><span class="fl">0.99</span>, lam<span class="op">=</span><span class="fl">0.9</span>, eps<span class="op">=</span><span class="fl">0.2</span>):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    theta <span class="op">=</span> np.zeros((L_COR, <span class="dv">2</span>))<span class="op">;</span> V <span class="op">=</span> np.zeros(L_COR)<span class="op">;</span> curve <span class="op">=</span> []</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>        S, A, R, alive <span class="op">=</span> corridor_rollouts(theta, n, rng)</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>        curve.append(R.<span class="bu">sum</span>(<span class="dv">1</span>).mean())</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>        Vfull <span class="op">=</span> np.c_[V[S], V[S[:, <span class="op">-</span><span class="dv">1</span>]]]<span class="op">;</span> nxt <span class="op">=</span> np.c_[alive[:, <span class="dv">1</span>:], np.ones((n, <span class="dv">1</span>), <span class="bu">bool</span>)]</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>        delta <span class="op">=</span> (R <span class="op">+</span> gamma <span class="op">*</span> Vfull[:, <span class="dv">1</span>:] <span class="op">*</span> nxt <span class="op">-</span> Vfull[:, :<span class="op">-</span><span class="dv">1</span>]) <span class="op">*</span> alive</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>        adv <span class="op">=</span> np.zeros_like(delta)<span class="op">;</span> run <span class="op">=</span> np.zeros(n)</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">reversed</span>(<span class="bu">range</span>(T_COR)):</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>            run <span class="op">=</span> delta[:, t] <span class="op">+</span> gamma <span class="op">*</span> lam <span class="op">*</span> run <span class="op">*</span> nxt[:, t]<span class="op">;</span> adv[:, t] <span class="op">=</span> run <span class="op">*</span> alive[:, t]</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>        Q <span class="op">=</span> rtg_ref(R, alive, gamma)</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> s <span class="kw">in</span> <span class="bu">range</span>(L_COR):</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>            m <span class="op">=</span> (S <span class="op">==</span> s) <span class="op">&amp;</span> alive</span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> m.<span class="bu">any</span>():</span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>                V[s] <span class="op">+=</span> <span class="fl">0.5</span> <span class="op">*</span> (Q[m].mean() <span class="op">-</span> V[s])</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>        logp_old <span class="op">=</span> np.log(softmax(theta[S])[np.arange(n)[:, <span class="va">None</span>], np.arange(T_COR)[<span class="va">None</span>], A])</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(epochs):</span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>            logp <span class="op">=</span> np.log(softmax(theta[S])[np.arange(n)[:, <span class="va">None</span>], np.arange(T_COR)[<span class="va">None</span>], A])</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>            r <span class="op">=</span> np.exp(logp <span class="op">-</span> logp_old)</span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>            use <span class="op">=</span> <span class="op">~</span>(((adv <span class="op">&gt;</span> <span class="dv">0</span>) <span class="op">&amp;</span> (r <span class="op">&gt;</span> <span class="dv">1</span> <span class="op">+</span> eps)) <span class="op">|</span> ((adv <span class="op">&lt;</span> <span class="dv">0</span>) <span class="op">&amp;</span> (r <span class="op">&lt;</span> <span class="dv">1</span> <span class="op">-</span> eps)))</span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a>            w <span class="op">=</span> r <span class="op">*</span> adv <span class="op">*</span> use <span class="op">*</span> alive</span>
+<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a>            theta <span class="op">+=</span> lr <span class="op">*</span> (grad_log_pi(theta, S, A) <span class="op">*</span> w[..., <span class="va">None</span>, <span class="va">None</span>]).<span class="bu">sum</span>(<span class="dv">1</span>).mean(<span class="dv">0</span>)</span>
+<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(curve)</span>
+<span id="cb20-25"><a href="#cb20-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-26"><a href="#cb20-26" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">6.5</span>, <span class="fl">3.3</span>))</span>
+<span id="cb20-27"><a href="#cb20-27" aria-hidden="true" tabindex="-1"></a>eps_axis <span class="op">=</span> <span class="dv">8</span> <span class="op">*</span> np.arange(<span class="dv">80</span>)</span>
+<span id="cb20-28"><a href="#cb20-28" aria-hidden="true" tabindex="-1"></a>ax.plot(eps_axis, np.mean([train_ppo(<span class="dv">1</span>, seed<span class="op">=</span>k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)], <span class="dv">0</span>), color<span class="op">=</span><span class="st">"#9BB5D8"</span>, label<span class="op">=</span><span class="st">"1 update per batch"</span>)</span>
+<span id="cb20-29"><a href="#cb20-29" aria-hidden="true" tabindex="-1"></a>ax.plot(eps_axis, np.mean([train_ppo(<span class="dv">10</span>, seed<span class="op">=</span>k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)], <span class="dv">0</span>), color<span class="op">=</span><span class="st">"#1F3F6E"</span>, label<span class="op">=</span><span class="st">"PPO, 10 epochs"</span>)</span>
+<span id="cb20-30"><a href="#cb20-30" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"episodes collected"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"average return"</span>)<span class="op">;</span> ax.legend(fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb20-31"><a href="#cb20-31" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="02-policy-gradients_files/figure-html/cell-15-output-1.png" width="614" height="307" class="figure-img"></p>
+<figcaption>Average return against the number of episodes collected, for vanilla policy gradient with one update per batch (light) and PPO with 10 epochs of the clipped objective per batch (dark), averaged over 5 runs. Reusing each batch several times, safely, makes PPO much more sample efficient.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>That’s the on-policy story. Everything here needs fresh data from the current policy after every update (PPO stretches each batch a bit further, but not much), which is fine in a fast simulator and painful on a real robot. The next chapter goes the other way, towards methods that can learn from <em>any</em> data, by making the value function the central object instead of the policy.</p>
+
+
+</section>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./01-reinforcement-learning.html" class="pagination-link" aria-label="Reinforcement Learning">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Reinforcement Learning</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./03-q-learning.html" class="pagination-link" aria-label="Q Learning">
+        <span class="nav-page-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Q Learning</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p><a href="../">← Reinforcement Learning</a> · <a href="../../../#notes">All notes</a></p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+<p>© 2026 Hieu Nguyen</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="site_libs/quarto-contrib/livecells-0.2.0/livecells.js"></script>
+</body></html>
